@@ -1,7 +1,10 @@
 // Appens data i hukommelsen. Alle ændringer går gennem funktionerne her,
 // som gemmer i databasen og giver skærmen besked om at tegne sig igen.
+// Er enheden med i en husstand, sendes ændringerne også til de andre enheder.
 
 import * as db from './db.js';
+import * as synk from './synk.js';
+import { nytStempel } from './synklogik.js';
 
 export const tilstand = {
   varer: [],
@@ -29,10 +32,40 @@ export function nytId() {
     ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+// Gemmer en post, som husstanden er fælles om. Posten får et tidsstempel, så den
+// seneste rettelse kan vinde, hvis samme post er rettet på to enheder.
+async function gemDelt(lager, post) {
+  const medIHusstand = Boolean(synk.deling.kode);
+  const { usendt, slettet, ...ren } = post;
+  const gemt = await db.ret(lager, post.id, (gammel) => {
+    const ny = { ...ren, aendret: nytStempel(gammel) };
+    if (medIHusstand) ny.usendt = true;
+    return ny;
+  });
+  synk.sendPost(lager, gemt);
+  return gemt;
+}
+
+// Fjerner en fælles post. I en husstand bliver der liggende en markering,
+// til de andre enheder har fået besked.
+async function sletDelt(lager, id) {
+  if (!synk.deling.kode) {
+    await db.slet(lager, id);
+    return;
+  }
+  const maerke = await db.ret(lager, id, (gammel) => ({ id, slettet: true, aendret: nytStempel(gammel), usendt: true }));
+  synk.sendPost(lager, maerke);
+}
+
+// Læser alt fra databasen. Kaldes ved opstart, og når andre enheder har ændret noget.
 export async function indlaes() {
-  const [varer, steder, stregkoder, indstillinger] = await Promise.all([
+  const [alleVarer, alleSteder, alleStregkoder, indstillinger] = await Promise.all([
     db.alle('varer'), db.alle('frysere'), db.alle('stregkoder'), db.alle('indstillinger'),
   ]);
+  const findes = (post) => !post.slettet;
+  const varer = alleVarer.filter(findes);
+  const steder = alleSteder.filter(findes);
+  const stregkoder = alleStregkoder.filter(findes);
   const gemt = Object.fromEntries(indstillinger.map((post) => [post.id, post.vaerdi]));
 
   // Første gang: opret en fryser og et køleskab. Har appen været brugt før køleskabet
@@ -51,21 +84,22 @@ export async function indlaes() {
     .sort((a, b) => (a.oprettet ?? 0) - (b.oprettet ?? 0));
   // Ældre varer kalder stedet "fryserId".
   tilstand.varer = varer.map(({ fryserId, ...vare }) => ({ ...vare, stedId: vare.stedId ?? fryserId }));
-  tilstand.stregkoder = Object.fromEntries(stregkoder.map(({ id, ...rest }) => [id, rest]));
+  tilstand.stregkoder = Object.fromEntries(stregkoder.map(({ id, aendret, usendt, ...rest }) => [id, rest]));
   tilstand.frysetider = gemt.frysetider ?? {};
   tilstand.sidstSted = gemt.sidstSted ?? null;
   tilstand.sidstEksport = gemt.sidstEksport ?? null;
   meld();
 }
 
+// Indstillinger, der kun gælder denne enhed.
 async function gemIndstilling(id, vaerdi) {
   await db.gem('indstillinger', { id, vaerdi });
 }
 
 // --- Varer ---
 
-export async function gemVare(vare) {
-  await db.gem('varer', vare);
+export async function gemVare(nyVare) {
+  const vare = await gemDelt('varer', nyVare);
   const plads = tilstand.varer.findIndex((v) => v.id === vare.id);
   if (plads === -1) tilstand.varer.push(vare);
   else tilstand.varer[plads] = vare;
@@ -81,7 +115,7 @@ export async function gemVare(vare) {
 export async function fjernVare(id) {
   const vare = tilstand.varer.find((v) => v.id === id);
   if (!vare) return null;
-  await db.slet('varer', id);
+  await sletDelt('varer', id);
   tilstand.varer = tilstand.varer.filter((v) => v.id !== id);
   meld();
   return vare;
@@ -118,8 +152,7 @@ export function foreslaaetSted(oensket) {
 }
 
 export async function tilfoejSted(navn, slags) {
-  const sted = { id: nytId(), navn, slags, oprettet: Date.now() };
-  await db.gem('frysere', sted);
+  const sted = await gemDelt('frysere', { id: nytId(), navn, slags, oprettet: Date.now() });
   tilstand.steder.push(sted);
   meld();
   return sted;
@@ -129,14 +162,14 @@ export async function omdoebSted(id, navn) {
   const sted = tilstand.steder.find((s) => s.id === id);
   if (!sted) return;
   sted.navn = navn;
-  await db.gem('frysere', sted);
+  Object.assign(sted, await gemDelt('frysere', sted));
   meld();
 }
 
 // Kun tomme steder kan fjernes, og der skal altid være mindst ét.
 export async function fjernSted(id) {
   if (tilstand.steder.length <= 1 || antalPaaSted(id) > 0) return false;
-  await db.slet('frysere', id);
+  await sletDelt('frysere', id);
   tilstand.steder = tilstand.steder.filter((s) => s.id !== id);
   meld();
   return true;
@@ -146,7 +179,7 @@ export async function fjernSted(id) {
 
 // Husker, hvad en scannet vare hedder, så den kendes næste gang, også uden net.
 export async function huskStregkode(kode, oplysninger) {
-  await db.gem('stregkoder', { id: kode, ...oplysninger });
+  await gemDelt('stregkoder', { id: kode, ...oplysninger });
   tilstand.stregkoder[kode] = oplysninger;
 }
 
@@ -157,7 +190,7 @@ export async function saetFrysetid(typeId, maaneder) {
   const ny = { ...tilstand.frysetider };
   if (maaneder == null) delete ny[typeId];
   else ny[typeId] = maaneder;
-  await gemIndstilling('frysetider', ny);
+  await gemDelt('indstillinger', { id: 'frysetider', vaerdi: ny });
   tilstand.frysetider = ny;
   meld();
 }

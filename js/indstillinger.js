@@ -1,4 +1,4 @@
-// Indstillinger: frysere og køleskabe, frysetider pr. type og sikkerhedskopi.
+// Indstillinger: deling med andre enheder, frysere og køleskabe, frysetider og sikkerhedskopi.
 
 import * as db from './db.js';
 import {
@@ -9,16 +9,137 @@ import { FRYSETYPER } from './data/frysetyper.js';
 import { maanederForType } from './frysetid.js';
 import { iDag, visDato } from './dato.js';
 import { h, ikon, aabnArk, bekraeft, toast, taeller } from './ui.js';
+import { deling, lytDeling, antalUsendte, opretHusstand, tilslutHusstand, forladHusstand } from './synk.js';
+import { visKode } from './synklogik.js';
 
 export function aabnIndstillinger() {
+  const delt = h('section', { class: 'sektion' });
   const kopi = h('section', { class: 'sektion' });
   const steder = h('section', { class: 'sektion' });
   const tider = h('section', { class: 'sektion' });
 
+  tegnDeling(delt);
   tegnKopi(kopi);
   tegnSteder(steder);
   tegnTider(tider);
-  aabnArk({ titel: 'Indstillinger', indhold: [steder, tider, kopi], klasse: 'hoej' });
+  const sektioner = deling.mulig ? [delt, steder, tider, kopi] : [steder, tider, kopi];
+  const ark = aabnArk({ titel: 'Indstillinger', indhold: sektioner, klasse: 'hoej' });
+
+  // Hold øje med delingen, så længe arket er åbent.
+  const stop = lytDeling(() => { tegnDeling(delt); tegnKopi(kopi); });
+  ark.lukket.then(stop);
+}
+
+// --- Deling med andre enheder ---
+
+function tegnDeling(sektion) {
+  if (deling.kode) tegnMedIHusstand(sektion);
+  else tegnUdenHusstand(sektion);
+}
+
+function tegnUdenHusstand(sektion) {
+  const fejl = h('p', { class: 'fejltekst', role: 'alert', hidden: true });
+  const kode = h('input', {
+    type: 'text', placeholder: 'Fx ABCD-EFGH-JKMN', 'aria-label': 'Kode fra en anden enhed',
+    autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go',
+  });
+  const startKnap = h('button', { type: 'button', class: 'knap', onclick: () => proev(startKnap, 'Starter …', async () => {
+    await opretHusstand();
+    toast('Delingen er startet');
+  }) }, 'Start deling fra denne enhed');
+  const tilslutKnap = h('button', { type: 'submit', class: 'knap sekundaer lille' }, 'Tilslut');
+
+  // Viser, at der arbejdes, og skriver en forklaring, hvis det går galt.
+  async function proev(knap, imens, handling) {
+    const tekst = knap.textContent;
+    fejl.hidden = true;
+    startKnap.disabled = true;
+    tilslutKnap.disabled = true;
+    knap.textContent = imens;
+    try {
+      await handling();
+    } catch (grund) {
+      fejl.textContent = grund.message;
+      fejl.hidden = false;
+    }
+    knap.textContent = tekst;
+    startKnap.disabled = false;
+    tilslutKnap.disabled = false;
+  }
+
+  sektion.replaceChildren(
+    h('h3', null, 'Del med andre enheder'),
+    h('p', { class: 'hjaelp' }, 'Se det samme på telefonen, på iPad\'en i køkkenet og hos resten af husstanden.'),
+    startKnap,
+    h('form', {
+      class: 'nytsted',
+      onsubmit: (e) => {
+        e.preventDefault();
+        proev(tilslutKnap, 'Finder …', async () => {
+          await tilslutHusstand(kode.value);
+          toast('Enheden er nu med');
+        });
+      },
+    },
+      h('span', { class: 'etiket' }, 'Har du en kode fra en anden enhed?'),
+      h('div', { class: 'stedraekke' }, kode, tilslutKnap),
+      h('p', { class: 'hjaelp' }, 'Varerne på denne enhed kommer med over i den fælles liste.')),
+    fejl,
+  );
+}
+
+function tegnMedIHusstand(sektion) {
+  const kode = visKode(deling.kode);
+  const status = h('p', { class: 'delestatus' });
+  skrivStatus(status);
+
+  const delKoden = async () => {
+    const tekst = `Kode til vores Madapp: ${kode}`;
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text: tekst });
+      else {
+        await navigator.clipboard.writeText(kode);
+        toast('Koden er kopieret');
+      }
+    } catch (grund) {
+      if (grund.name !== 'AbortError') toast('Koden kunne ikke kopieres. Skriv den af i stedet.');
+    }
+  };
+  const stopDeling = async () => {
+    const ja = await bekraeft({
+      titel: 'Stop deling på denne enhed?',
+      tekst: 'Varerne bliver liggende her, men enheden følger ikke længere med i de andres ændringer. De andre enheder mærker ikke noget.',
+      ja: 'Stop deling',
+    });
+    if (!ja) return;
+    await forladHusstand();
+    toast('Delingen er stoppet på denne enhed');
+  };
+
+  sektion.replaceChildren(
+    h('h3', null, 'Del med andre enheder'),
+    h('p', null, 'Denne enhed deler sine lister med alle, der har koden:'),
+    h('div', { class: 'kodeboks' },
+      h('span', { class: 'kode' }, kode),
+      h('button', { type: 'button', class: 'knap sekundaer lille', onclick: delKoden }, 'Del koden')),
+    status,
+    h('p', { class: 'hjaelp' }, 'På den anden enhed: åbn appen, tryk på tandhjulet og skriv koden under "Del med andre enheder".'),
+    h('p', { class: 'hjaelp' }, 'Alle med koden kan se og rette jeres lister. Giv den kun til dem, der skal være med.'),
+    h('button', { type: 'button', class: 'linkknap', onclick: stopDeling }, 'Stop deling på denne enhed'),
+  );
+}
+
+async function skrivStatus(status) {
+  const venter = await antalUsendte();
+  const aendringer = venter === 1 ? '1 ændring' : `${venter} ændringer`;
+  let tekst;
+  if (deling.fejl) tekst = deling.fejl;
+  else if (!deling.forbundet && venter > 0) tekst = `Ingen forbindelse lige nu. ${aendringer} sendes, når der er net igen.`;
+  else if (!deling.forbundet) tekst = 'Ingen forbindelse lige nu. Appen virker stadig, og ændringer sendes, når der er net igen.';
+  else if (venter > 0) tekst = `Sender ${aendringer} …`;
+  else tekst = 'Alt er sendt og hentet.';
+  status.textContent = tekst;
+  status.classList.toggle('rolig', deling.forbundet && !deling.fejl && venter === 0);
 }
 
 // --- Sikkerhedskopi ---
@@ -38,13 +159,22 @@ function tegnKopi(sektion) {
 
   sektion.replaceChildren(
     h('h3', null, 'Sikkerhedskopi'),
-    h('p', null, 'Dine data ligger kun på denne enhed.'),
+    h('p', null, deling.kode
+      ? 'Dine data ligger på denne enhed og hos de andre i husstanden.'
+      : 'Dine data ligger kun på denne enhed.'),
     h('p', { class: 'hjaelp' }, tilstand.sidstEksport
       ? `Seneste kopi: ${visDato(tilstand.sidstEksport)}.`
       : 'Du har ikke gemt en kopi endnu.'),
     h('div', { class: 'knapper' },
       h('button', { type: 'button', class: 'knap', onclick: () => gemKopi(() => tegnKopi(sektion)) }, 'Gem en kopi'),
-      h('button', { type: 'button', class: 'knap sekundaer', onclick: () => filvalg.click() }, 'Indlæs en kopi')),
+      h('button', {
+        type: 'button', class: 'knap sekundaer',
+        onclick: () => {
+          // En kopi erstatter alt på enheden. Det må ikke ske hen over hovedet på de andre.
+          if (deling.kode) toast('Stop først delingen på denne enhed. Så kan du indlæse en kopi.');
+          else filvalg.click();
+        },
+      }, 'Indlæs en kopi')),
     filvalg,
     h('p', { class: 'hjaelp' }, lagring),
   );

@@ -1,5 +1,9 @@
-// Lokal database (IndexedDB). Alt ligger kun på denne enhed.
-// Hvert lager indeholder poster med et "id".
+// Lokal database (IndexedDB) på denne enhed. Hvert lager indeholder poster med et "id".
+// Deler enheden data med en husstand, sørger synk.js for at sende ændringerne videre.
+//
+// To felter på en post bruges kun af delingen:
+//   usendt:  ændringen er ikke sendt til de andre enheder endnu
+//   slettet: posten er fjernet her, men de andre enheder har ikke fået det at vide endnu
 
 const DB_NAVN = 'madapp';
 const DB_VERSION = 1;
@@ -50,6 +54,38 @@ export async function gem(lager, post) {
   return afsluttet(transaktion);
 }
 
+export async function hent(lager, id) {
+  const db = await aabn();
+  return svar(db.transaction(lager).objectStore(lager).get(id));
+}
+
+// Læser en post og retter den i ét hug, så to ændringer ikke kan køre hen over hinanden.
+// "funktion" får den gemte post (eller undefined) og svarer med den nye post,
+// null for at fjerne posten, eller undefined for at lade den være.
+export async function ret(lager, id, funktion) {
+  const db = await aabn();
+  return new Promise((resolve, reject) => {
+    const transaktion = db.transaction(lager, 'readwrite');
+    const lageret = transaktion.objectStore(lager);
+    const laest = lageret.get(id);
+    let ny;
+    let fejlet;
+    laest.onsuccess = () => {
+      try {
+        ny = funktion(laest.result);
+        if (ny === null) lageret.delete(id);
+        else if (ny !== undefined) lageret.put(ny);
+      } catch (fejl) {
+        fejlet = fejl;
+        transaktion.abort();
+      }
+    };
+    transaktion.oncomplete = () => resolve(ny);
+    transaktion.onerror = () => reject(fejlet ?? transaktion.error);
+    transaktion.onabort = () => reject(fejlet ?? transaktion.error ?? new Error('Ændringen blev afbrudt.'));
+  });
+}
+
 export async function slet(lager, id) {
   const db = await aabn();
   const transaktion = db.transaction(lager, 'readwrite');
@@ -60,7 +96,11 @@ export async function slet(lager, id) {
 // Alle data som ét objekt, der kan gemmes i en fil.
 export async function eksporter() {
   const data = {};
-  for (const lager of LAGRE) data[lager] = await alle(lager);
+  for (const lager of LAGRE) {
+    data[lager] = (await alle(lager))
+      .filter((post) => !post.slettet)
+      .map(({ usendt, ...post }) => post);
+  }
   return { app: DB_NAVN, version: DB_VERSION, eksporteret: new Date().toISOString(), data };
 }
 

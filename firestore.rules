@@ -1,0 +1,41 @@
+rules_version = '2';
+
+// Regler for, hvem der må læse og skrive i skyen.
+//
+// Der er intet login. En husstand er en kode på 12 tilfældige tegn, og den, der
+// kender koden, må læse og skrive i den husstand. Ingen kan få en liste over
+// husstande, så koden kan ikke slås op; den skal gives videre af en, der har den.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /husstande/{kode} {
+      // "get" finder én husstand ud fra koden. Der er med vilje ingen "list".
+      allow get: if true;
+      allow create: if kode.matches('^[A-HJ-NP-Z2-9]{12}$')
+        && request.resource.data.keys().hasOnly(['oprettet'])
+        && request.resource.data.oprettet == request.time;
+
+      match /poster/{post} {
+        allow read: if true;
+        allow create: if gyldig(post);
+        // En rettelse går kun igennem, hvis den er nyere end den, der ligger her.
+        // Sådan kan en gammel ændring fra en enhed uden net ikke overskrive en nyere.
+        allow update: if gyldig(post) && request.resource.data.aendret > resource.data.aendret;
+        // Ingen "delete": en slettet vare er en post med slettet = true.
+      }
+    }
+
+    function gyldig(post) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['lager', 'id', 'aendret', 'slettet', 'synk', 'data'])
+        && d.lager is string && d.lager.size() <= 20
+        && d.id is string && d.id.size() <= 80
+        && post == d.lager + '~' + d.id
+        && d.aendret is number
+        && d.slettet is bool
+        && d.synk == request.time
+        && d.data is map;
+    }
+  }
+}

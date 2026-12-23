@@ -8,6 +8,8 @@ import { h, ikon } from './ui.js';
 import { gaaTil } from './rute.js';
 import { aabnVareark } from './vareark.js';
 import { skrivVare, scanVare } from './tilfoej.js';
+import { aabnIndstillinger } from './indstillinger.js';
+import { deling } from './synk.js';
 
 const VIS_HOEJST = 4;   // så mange "brug snart"-varer vises på forsiden
 let dele;
@@ -53,7 +55,9 @@ function tegnSnart(haster) {
       h('div', { class: 'kort velkommen' },
         h('div', { class: 'velkommen-ikon', 'aria-hidden': 'true' }, '🧊'),
         h('h2', null, 'Velkommen'),
-        h('p', null, 'Start med at lægge det ind, du har i fryseren og køleskabet. Scan stregkoden, eller skriv varen selv.')));
+        h('p', null, 'Start med at lægge det ind, du har i fryseren og køleskabet. Scan stregkoden, eller skriv varen selv.'),
+        deling.mulig && !deling.kode && h('button', { type: 'button', class: 'linkknap', onclick: aabnIndstillinger },
+          'Har I appen på en anden enhed? Tilslut med kode')));
     return;
   }
   if (haster.length === 0) {

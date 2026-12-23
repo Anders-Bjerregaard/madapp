@@ -4,7 +4,7 @@
 // svarer nettet ikke inden for et par sekunder, bruges den gemte udgave.
 // Dine data berøres ikke af dette; de ligger i telefonens database.
 
-const LAGER = 'madapp-filer-v2';
+const LAGER = 'madapp-filer-v3';
 
 // Alle filer, appen består af. Kommer der en ny fil til, skal den med her
 // (testen i test/sw.test.js siger til, hvis en fil mangler).
@@ -24,18 +24,23 @@ const FILER = [
   'js/scan.js',
   'js/stregkode.js',
   'js/swipe.js',
+  'js/synk.js',
+  'js/synklogik.js',
   'js/tilfoej.js',
   'js/tilstand.js',
   'js/ui.js',
   'js/vareark.js',
   'js/varer.js',
   'js/data/enheder.js',
+  'js/data/firebase.js',
   'js/data/frysetyper.js',
   'js/data/ikoner.js',
   'js/data/koeleskab.js',
   'js/vendor/barcode/ponyfill.js',
   'js/vendor/barcode/zxing-exported.js',
   'js/vendor/barcode/zxing_reader.wasm',
+  'js/vendor/firebase/firebase-app.js',
+  'js/vendor/firebase/firebase-firestore.js',
   'icons/ikon-180.png',
   'icons/ikon-192.png',
   'icons/ikon-512.png',

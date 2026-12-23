@@ -5,6 +5,7 @@ import * as hjem from './hjem.js';
 import * as varer from './varer.js';
 import { aabnIndstillinger } from './indstillinger.js';
 import { saetNavigator } from './rute.js';
+import * as synk from './synk.js';
 import { iDag, visLangDato } from './dato.js';
 import { h, ikon } from './ui.js';
 
@@ -83,6 +84,9 @@ async function start() {
     visTitel();
     meld();
   });
+
+  // Er enheden med i en husstand, hentes de andres ændringer nu og fremover.
+  synk.start(indlaes).catch((fejl) => console.error('Deling:', fejl));
 
   // Bed browseren om ikke at rydde data, når der mangler plads.
   if (navigator.storage?.persist) {

@@ -928,6 +928,38 @@ select {
   border-top: 1px solid var(--linje);
 }
 
+.kodeboks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 12px 12px 16px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 16px;
+  background: var(--accent-flade);
+}
+.kode {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.delestatus { font-weight: 600; }
+.delestatus.rolig { color: var(--accent-moerk); }
+.fejltekst {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--over-bg);
+  color: var(--over-tekst);
+}
+.velkommen .linkknap {
+  margin-top: 4px;
+  text-align: center;
+}
+
 .tidsraekke {
   display: flex;
   align-items: center;
