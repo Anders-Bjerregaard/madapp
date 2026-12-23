@@ -1,0 +1,10 @@
+{
+  "name": "madapp",
+  "private": true,
+  "type": "module",
+  "description": "Personlig app til fryser, madplan og indkøb. Ingen afhængigheder og intet byggetrin.",
+  "scripts": {
+    "start": "node tools/server.mjs",
+    "test": "node --test"
+  }
+}
