@@ -3,7 +3,8 @@
 import { tilstand, lyt, stedFor, slagsFor } from './tilstand.js';
 import { medStatus, boerBrugesSnart, ikonFor } from './holdbarhed.js';
 import { visMaengde } from './data/enheder.js';
-import { iDag } from './dato.js';
+import { iDag, plusDage, mandagFor } from './dato.js';
+import { ugensVarer, lavListe } from './indkoebslogik.js';
 import { h, ikon } from './ui.js';
 import { gaaTil } from './rute.js';
 import { aabnVareark } from './vareark.js';
@@ -64,7 +65,26 @@ function tegnAften() {
       h('span', { class: 'vare-tekst' },
         h('span', { class: 'vare-detalje' }, 'Aftensmad i dag'),
         h('span', { class: 'vare-navn' }, dag ? dag.navn : 'Ikke valgt endnu')),
-      haandtag && h('span', { class: `aften-haandtag${dag ? ' lavet' : ''}` }, haandtag)));
+      haandtag && h('span', { class: `aften-haandtag${dag ? ' lavet' : ''}` }, haandtag)),
+    tegnIndkoeb());
+}
+
+// Hvor meget der står på indkøbslisten for resten af ugen. Vises kun, når der er noget.
+function tegnIndkoeb() {
+  const til = plusDage(mandagFor(iDag()), 6);
+  const varer = medStatus(tilstand.varer, slagsFor, iDag(), tilstand.frysetider).map(({ vare }) => vare);
+  const uge = ugensVarer({ plan: tilstand.plan, varer, iDag: iDag(), fra: iDag(), til, rettelser: tilstand.rettelser });
+  const liste = lavListe({ uge, poster: tilstand.indkoeb, til });
+  const antal = liste.skalKoebes.length + liste.egne.length;
+  if (antal === 0) return null;
+  const stort = (tekst) => tekst.charAt(0).toUpperCase() + tekst.slice(1);
+  const navne = [...liste.skalKoebes.map((vare) => stort(vare.navn)), ...liste.egne.map((post) => post.navn)];
+  return h('button', { type: 'button', class: 'kort aften', onclick: () => gaaTil('indkoeb') },
+    h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, '🛒'),
+    h('span', { class: 'vare-tekst' },
+      h('span', { class: 'vare-detalje' }, 'Indkøb'),
+      h('span', { class: 'vare-navn' }, antal === 1 ? '1 vare skal købes' : `${antal} varer skal købes`),
+      h('span', { class: 'vare-detalje' }, navne.slice(0, 4).join(', ') + (navne.length > 4 ? ' …' : ''))));
 }
 
 function tegnSnart(haster) {

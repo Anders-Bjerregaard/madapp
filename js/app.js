@@ -4,24 +4,18 @@ import { tilstand, indlaes, meld } from './tilstand.js';
 import * as hjem from './hjem.js';
 import * as varer from './varer.js';
 import * as madplan from './madplan.js';
+import * as indkoeb from './indkoeb.js';
 import { aabnIndstillinger } from './indstillinger.js';
 import { saetNavigator } from './rute.js';
 import * as synk from './synk.js';
 import { iDag, visLangDato } from './dato.js';
 import { h, ikon } from './ui.js';
 
-// En fane, der ikke er bygget endnu.
-const paaVej = (tekst) => ({
-  opret(beholder) {
-    beholder.append(h('div', { class: 'tom' }, h('h2', null, 'Kommer snart'), h('p', null, tekst)));
-  },
-});
-
 const FANER = [
   { id: 'hjem', navn: 'Hjem', ikon: 'hus', modul: hjem },
   { id: 'varer', navn: 'Varer', ikon: 'koeleskab', modul: varer },
   { id: 'madplan', navn: 'Madplan', ikon: 'kalender', modul: madplan },
-  { id: 'indkoeb', navn: 'Indkøb', ikon: 'kurv', modul: paaVej('Her kommer indkøbslisten.') },
+  { id: 'indkoeb', navn: 'Indkøb', ikon: 'kurv', modul: indkoeb },
 ];
 
 const titel = document.getElementById('titel');

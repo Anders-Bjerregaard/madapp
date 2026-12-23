@@ -3,12 +3,14 @@
 
 import {
   tilstand, saetPlan, rydPlan, huskRet, fjernRet, gemVare, fjernVare, slagsFor, stedFor, stedTekst,
+  gemIndkoeb, fjernIndkoeb,
 } from './tilstand.js';
-import { IDEER, billedeFor } from './data/retter.js';
+import { IDEER, GRUPPENAVNE, billedeFor, skalIngenIngredienser } from './data/retter.js';
 import { ENHEDER, visTal, laesTal, afrund, visMaengde } from './data/enheder.js';
 import { medStatus } from './holdbarhed.js';
 import { fordel } from './lager.js';
 import { sammeNavn } from './navne.js';
+import { medRettelser, brugteAfkrydsninger } from './indkoebslogik.js';
 import { findForslag, udenForslag } from './forslag.js';
 import { iDag, visUgedag, visKortDato } from './dato.js';
 import { h, ikon, aabnArk, bekraeft, toast } from './ui.js';
@@ -78,6 +80,23 @@ export function aabnRetvalg(dato) {
   });
 
   const vaelg = (ret) => brugRet(dato, ret, () => ark.luk());
+  let gruppe = null;   // den valgte gruppe af idéer; null = alle
+
+  // Idéerne med en række knapper øverst, så man kan nøjes med fx "Kylling" eller "Fisk".
+  function ideAfsnit(ideer) {
+    if (ideer.length === 0) return null;
+    if (gruppe && !ideer.some((ide) => ide.gruppe === gruppe)) gruppe = null;
+    const knap = (navn, vaerdi) => h('button', {
+      type: 'button', class: 'chip', 'aria-pressed': String(gruppe === vaerdi), onclick: () => { gruppe = vaerdi; tegn(); },
+    }, navn);
+    const viste = gruppe ? ideer.filter((ide) => ide.gruppe === gruppe) : ideer;
+    return h('section', { class: 'retafsnit ideer' },
+      h('h3', null, 'Idéer'),
+      h('div', { class: 'chips', role: 'group', 'aria-label': 'Slags ret' },
+        knap('Alle', null),
+        GRUPPENAVNE.filter((navn) => ideer.some((ide) => ide.gruppe === navn)).map((navn) => knap(navn, navn))),
+      h('ul', { class: 'kort retliste' }, viste.map((ret) => h('li', null, retRaekke(ret, ingredienserKort(ret), () => vaelg(ret))))));
+  }
 
   // En ret, der ikke findes i forvejen: sæt den på dagen, og åbn den, så ingredienserne kan skrives ind.
   async function nyRet(navn) {
@@ -124,13 +143,14 @@ export function aabnRetvalg(dato) {
       inspiration.length > 0 && h('p', { class: 'hjaelp inspiration' },
         `Bør ${forslag.length > 0 ? 'også ' : ''}bruges snart: ${inspiration.map((vare) => vare.navn).slice(0, 5).join(', ')}.`),
       afsnit('Dine retter', egne.map((ret) => egenRaekke(ret))),
-      afsnit('Idéer', ideer.map((ret) => retRaekke(ret, ingredienserKort(ret), () => vaelg(ret)))),
+      ideAfsnit(ideer),
     ].filter(Boolean));
   }
 
   // Egne retter kan fjernes fra listen igen.
   function egenRaekke(ret) {
-    const undertekst = ret.ingredienser.length > 0 ? ingredienserKort(ret) : 'Ingen ingredienser skrevet ind';
+    let undertekst = ingredienserKort(ret);
+    if (ret.ingredienser.length === 0) undertekst = skalIngenIngredienser(ret.navn) ? '' : 'Ingen ingredienser skrevet ind';
     return h('div', { class: 'egen-ret' },
       retRaekke(ret, undertekst, () => vaelg(ret)),
       h('button', {
@@ -253,7 +273,7 @@ export async function markerLavet(dato) {
   const dag = tilstand.plan[dato];
   if (!dag || dag.lavet) return;
   const varer = varerMedStatus().map(({ vare }) => vare);
-  const linjer = fordel(dag.ingredienser, varer);
+  const linjer = fordel(dag.ingredienser, varer, medRettelser(tilstand.rettelser));
 
   // Det, der kan trækkes fra, lagt sammen pr. vare.
   const traek = new Map();
@@ -268,7 +288,14 @@ export async function markerLavet(dato) {
     for (const vare of linje.uklare) if (!traek.has(vare.id)) traek.set(vare.id, { vare, maengde: vare.maengde, hele: true });
   }
 
-  const erLavet = () => saetPlan(dato, { ...dag, lavet: true });
+  const erLavet = async () => {
+    // Det, der blev købt til retten, er nu brugt og skal ikke tælle med på indkøbslisten mere.
+    for (const { post, maengde } of brugteAfkrydsninger(tilstand.indkoeb, dag)) {
+      if (maengde <= 0) await fjernIndkoeb(post.id);
+      else await gemIndkoeb({ ...post, maengde });
+    }
+    await saetPlan(dato, { ...dag, lavet: true });
+  };
   if (traek.size === 0) {
     await erLavet();
     toast(`${dag.navn} er lavet`, { fortryd: () => saetPlan(dato, { ...dag, lavet: false }) });

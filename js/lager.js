@@ -15,6 +15,11 @@ const SLAGS = {
   portioner: { slags: 'portioner', faktor: 1 },
 };
 
+// Den enhed, en mængde lægges sammen i: gram for vægt, ellers enheden selv.
+export function basisenhed(enhed) {
+  return SLAGS[enhed]?.slags === 'vaegt' ? 'g' : enhed;
+}
+
 // Regner en mængde om til en anden enhed. Giver null, når det ikke kan lade sig gøre (fx stk. og gram).
 export function omregn(maengde, fra, til) {
   const a = SLAGS[fra];
@@ -30,7 +35,10 @@ export function omregn(maengde, fra, til) {
 //   brugt    hvad der tages hjemmefra: [{ vare, maengde }] (mængden i varens egen enhed)
 //   mangler  hvad der ikke er dækket, i behovets enhed (0, når der er nok)
 //   uklare   varer med samme navn, hvor mængden ikke kan sammenlignes (fx stk. og gram)
-export function fordel(behov, varer) {
+//
+// sammeVare(ingrediens, varenavn) afgør, om to navne er samme vare. Indkøbslisten
+// giver en udgave med, der kender brugerens egne rettelser.
+export function fordel(behov, varer, sammeVare = passer) {
   const tilbage = new Map(varer.map((vare) => [vare.id, vare.maengde]));
 
   return behov.map((etBehov) => {
@@ -39,7 +47,7 @@ export function fordel(behov, varer) {
     const uklare = [];
 
     for (const vare of varer) {
-      if (!passer(etBehov.navn, vare.navn)) continue;
+      if (!sammeVare(etBehov.navn, vare.navn)) continue;
       const kanTages = omregn(tilbage.get(vare.id), vare.enhed, etBehov.enhed);
       if (kanTages === null) {
         uklare.push(vare);

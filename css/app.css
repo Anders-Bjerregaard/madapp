@@ -1110,6 +1110,133 @@ select {
 }
 .aften-haandtag.lavet { text-decoration: none; }
 
+/* --- Indkøb --- */
+
+.indkoeb-ny {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0 8px;
+}
+.indkoeb-ny input {
+  flex: 1;
+  min-width: 0;
+}
+.indkoeb-ny .knap {
+  flex: none;
+  width: auto;
+}
+.indkoebsliste { overflow: hidden; }
+.indkoebsliste li + li { border-top: 1px solid var(--linje); }
+.indkoeb-raekke {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px 6px 6px;
+}
+.kryds {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: #fff;
+}
+.kryds::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  transition: background-color 0.12s, transform 0.12s;
+}
+.kryds svg {
+  grid-area: 1 / 1;
+  position: relative;
+}
+.kryds.sat::before { background: var(--accent); }
+.kryds:active::before { transform: scale(0.88); }
+.ind-tekst {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.ind-tekst .vare-navn { font-size: 17px; }
+.ind-maengde {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--daempet);
+  white-space: nowrap;
+}
+.indkoeb-raekke.koebt .vare-navn {
+  color: var(--daempet);
+  text-decoration: line-through;
+}
+.indkoeb-raekke.koebt .ind-maengde { text-decoration: none; display: inline-block; }
+.plads {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  margin-left: 6px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--kold-flade);
+  color: var(--kold);
+  transition: transform 0.12s;
+}
+.plads.koel {
+  background: var(--accent-flade);
+  color: var(--accent-moerk);
+}
+.plads:active { transform: scale(0.9); }
+.hjemme-ikon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-flade);
+  color: var(--accent-moerk);
+}
+.parring {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.parring .vare-tekst { flex: 1; min-width: 0; }
+.parring .knap {
+  flex: none;
+  width: auto;
+}
+.stedraekke select {
+  flex: 1;
+  min-width: 0;
+}
+.stedraekke .knap {
+  flex: none;
+  width: auto;
+}
+.retafsnit.ideer .chips { margin-bottom: 12px; }
+.aftenblok .aften + .aften { margin-top: 10px; }
+
 /* --- Indstillinger --- */
 
 .sektion {

@@ -16,9 +16,9 @@ export function behovFra(plan, fra, til) {
 
 // For hver dag: linjerne fra fordel() for dagens ingredienser.
 // varer: det, der ligger hjemme, med det, der skal bruges først, øverst.
-export function daekningPrDag(plan, varer, fra, til) {
+export function daekningPrDag(plan, varer, fra, til, sammeVare) {
   const prDag = new Map();
-  for (const linje of fordel(behovFra(plan, fra, til), varer)) {
+  for (const linje of fordel(behovFra(plan, fra, til), varer, sammeVare)) {
     if (!prDag.has(linje.behov.dato)) prDag.set(linje.behov.dato, []);
     prDag.get(linje.behov.dato).push(linje);
   }

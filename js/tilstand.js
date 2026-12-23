@@ -6,6 +6,8 @@ import * as db from './db.js';
 import * as synk from './synk.js';
 import { nytStempel } from './synklogik.js';
 import { sammeNavn } from './navne.js';
+import { foraeldede } from './indkoebslogik.js';
+import { iDag } from './dato.js';
 
 export const tilstand = {
   varer: [],
@@ -13,6 +15,8 @@ export const tilstand = {
   retter: [],          // gemte retter: { id, navn, ingredienser: [{ navn, maengde, enhed }] }
   plan: {},            // madplanen, én ret pr. dato: { '2026-12-23': { id, navn, ingredienser, lavet } }
   forslagTil: true,    // skal appen foreslå retter?
+  indkoeb: [],         // indkøbslistens gemte poster: egne varer og afkrydsninger (se indkoebslogik.js)
+  rettelser: [],       // dine rettelser af, hvad der er samme vare: [{ ingrediens, vare, ens }]
   frysetider: {},      // brugerens rettelser pr. type: { hjortevildt: 12 }
   stregkoder: {},      // det, appen husker om scannede varer: { '5701234…': { navn, enhed, … } }
   sidstSted: null,     // stedet, der sidst blev lagt en vare på
@@ -67,6 +71,7 @@ export async function indlaes() {
     db.alle('varer'), db.alle('frysere'), db.alle('stregkoder'), db.alle('indstillinger'),
     db.alle('retter'), db.alle('plan'),
   ]);
+  const alleIndkoeb = await db.alle('indkoeb');
   const findes = (post) => !post.slettet;
   const varer = alleVarer.filter(findes);
   const steder = alleSteder.filter(findes);
@@ -93,6 +98,12 @@ export async function indlaes() {
   tilstand.retter = alleRetter.filter(findes).sort((a, b) => a.navn.localeCompare(b.navn, 'da'));
   tilstand.plan = Object.fromEntries(helePlanen.filter(findes).map((dag) => [dag.id, dag]));
   tilstand.forslagTil = gemt.forslagTil ?? true;
+  tilstand.rettelser = gemt.rettelser ?? [];
+  // Afkrydsninger fra en indkøbstur for flere dage siden ryddes væk.
+  const indkoeb = alleIndkoeb.filter(findes);
+  const gamle = foraeldede(indkoeb, Date.now(), iDag());
+  for (const post of gamle) await sletDelt('indkoeb', post.id);
+  tilstand.indkoeb = indkoeb.filter((post) => !gamle.includes(post));
   tilstand.frysetider = gemt.frysetider ?? {};
   tilstand.sidstSted = gemt.sidstSted ?? null;
   tilstand.sidstEksport = gemt.sidstEksport ?? null;
@@ -233,6 +244,43 @@ export async function fjernRet(id) {
 export async function saetForslagTil(til) {
   await gemIndstilling('forslagTil', til);
   tilstand.forslagTil = til;
+  meld();
+}
+
+// --- Indkøb ---
+
+// Gemmer en post på indkøbslisten (en egen vare eller en afkrydsning).
+export async function gemIndkoeb(post) {
+  const gemt = await gemDelt('indkoeb', post);
+  tilstand.indkoeb = [...tilstand.indkoeb.filter((p) => p.id !== gemt.id), gemt];
+  meld();
+  return gemt;
+}
+
+// Fjerner en post og giver den tilbage, så det kan fortrydes med gemIndkoeb.
+export async function fjernIndkoeb(id) {
+  const post = tilstand.indkoeb.find((p) => p.id === id);
+  if (!post) return null;
+  await sletDelt('indkoeb', id);
+  tilstand.indkoeb = tilstand.indkoeb.filter((p) => p.id !== id);
+  meld();
+  return post;
+}
+
+// Husker, at to navne er (eller ikke er) samme vare. En ny rettelse for samme par erstatter den gamle.
+export async function saetRettelse(rettelse) {
+  const erSammePar = (r) => sammeNavn(r.ingrediens, rettelse.ingrediens) && sammeNavn(r.vare, rettelse.vare);
+  await gemRettelser([...tilstand.rettelser.filter((r) => !erSammePar(r)), rettelse]);
+}
+
+export async function fjernRettelse(rettelse) {
+  const erSammePar = (r) => sammeNavn(r.ingrediens, rettelse.ingrediens) && sammeNavn(r.vare, rettelse.vare);
+  await gemRettelser(tilstand.rettelser.filter((r) => !erSammePar(r)));
+}
+
+async function gemRettelser(rettelser) {
+  await gemDelt('indstillinger', { id: 'rettelser', vaerdi: rettelser });
+  tilstand.rettelser = rettelser;
   meld();
 }
 

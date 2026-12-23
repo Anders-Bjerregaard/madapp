@@ -3,7 +3,8 @@
 import { tilstand, lyt, slagsFor } from './tilstand.js';
 import { medStatus } from './holdbarhed.js';
 import { daekningPrDag, opsummer } from './planlogik.js';
-import { billedeFor } from './data/retter.js';
+import { medRettelser } from './indkoebslogik.js';
+import { billedeFor, skalIngenIngredienser } from './data/retter.js';
 import { iDag, plusDage, mandagFor, ugenummer, visUgedag, visKortDato, dagIMaaned } from './dato.js';
 import { h, ikon, aabnArk, forsvind } from './ui.js';
 import { goerSwipebar } from './swipe.js';
@@ -38,7 +39,7 @@ export function opdater() {
 
   // Hvad har vi til hver ret? Regnes fra i dag og frem, så tidligere dage får varerne først.
   const varer = medStatus(tilstand.varer, slagsFor, iDag(), tilstand.frysetider).map(({ vare }) => vare);
-  const daekning = daekningPrDag(tilstand.plan, varer, iDag(), dage[6]);
+  const daekning = daekningPrDag(tilstand.plan, varer, iDag(), dage[6], medRettelser(tilstand.rettelser));
   dele.dage.replaceChildren(...dage.map((dato) => tegnDag(dato, daekning.get(dato))));
   tegnForslag(dage);
 }
@@ -95,7 +96,9 @@ function tegnDag(dato, linjer) {
 // Linjen under rettens navn: lavet, hvad der mangler, eller at alt er hjemme.
 function tegnStatus(dato, dag, linjer) {
   if (dag.lavet) return h('span', { class: 'dag-status' }, h('span', { class: 'maerke lavet' }, 'Lavet'));
-  if (dag.ingredienser.length === 0) return h('span', { class: 'dag-status' }, 'Ingen ingredienser skrevet ind');
+  if (dag.ingredienser.length === 0) {
+    return skalIngenIngredienser(dag.navn) ? null : h('span', { class: 'dag-status' }, 'Ingen ingredienser skrevet ind');
+  }
   if (dato < iDag()) return h('span', { class: 'dag-status' }, 'Ikke markeret som lavet');
   const { iAlt, mangler, uklare } = opsummer(linjer);
   if (mangler.length === 0 && uklare.length === 0) return h('span', { class: 'dag-status har-alt' }, 'Du har det hele');

@@ -16,7 +16,7 @@ import { nyKode, rensKode, postId, vaelg, erEkko, tilSky, fraSky } from './synkl
 
 // Det, husstanden er fælles om. Resten (fx hvilket sted du sidst brugte) bliver på enheden.
 export const DELTE_LAGRE = ['varer', 'frysere', 'stregkoder', 'retter', 'plan', 'indkoeb'];
-export const DELTE_INDSTILLINGER = ['frysetider'];
+export const DELTE_INDSTILLINGER = ['frysetider', 'rettelser'];
 
 const OVERLAP_MS = 10 * 60 * 1000;   // ved opstart hentes de seneste minutter igen, for en sikkerheds skyld
 const FRIST_MS = 12000;              // så længe ventes der på nettet, når en husstand oprettes eller findes
