@@ -59,7 +59,7 @@ export function aabnVareark(vare = null, { fryserId } = {}) {
   // Dato for nedfrysning
   const dato = h('input', {
     type: 'date', id: 'vare-dato', value: udkast.frosset, max: iDag(),
-    onchange: () => { if (dato.value) { udkast.frosset = dato.value; visFrysetid(); } },
+    oninput: () => { if (dato.value) { udkast.frosset = dato.value; visFrysetid(); } },
   });
 
   // Type
