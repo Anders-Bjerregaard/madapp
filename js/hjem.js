@@ -10,12 +10,14 @@ import { aabnVareark } from './vareark.js';
 import { skrivVare, scanVare } from './tilfoej.js';
 import { aabnIndstillinger } from './indstillinger.js';
 import { deling } from './synk.js';
+import { billedeFor } from './data/retter.js';
 
 const VIS_HOEJST = 4;   // så mange "brug snart"-varer vises på forsiden
 let dele;
 
 export function opret(beholder) {
   dele = {
+    aften: h('section', { class: 'blok aftenblok' }),
     snart: h('section', { class: 'blok' }),
     steder: h('section', { class: 'blok' }),
   };
@@ -25,6 +27,7 @@ export function opret(beholder) {
         ikon('scan', 34), h('span', null, 'Scan vare')),
       h('button', { type: 'button', class: 'genvej', onclick: () => skrivVare() },
         ikon('plus', 34), h('span', null, 'Skriv vare'))),
+    dele.aften,
     dele.snart,
     dele.steder,
   );
@@ -45,8 +48,23 @@ export function hilsen(nu = new Date()) {
 export function opdater() {
   if (!dele) return;
   const varer = medStatus(tilstand.varer, slagsFor, iDag(), tilstand.frysetider);
+  tegnAften();
   tegnSnart(varer.filter(({ status }) => boerBrugesSnart(status)));
   tegnSteder(varer);
+}
+
+// Dagens ret fra madplanen. Et tryk fører til Madplan.
+function tegnAften() {
+  const dag = tilstand.plan[iDag()];
+  let haandtag = 'Vælg';
+  if (dag) haandtag = dag.lavet ? 'Lavet' : '';
+  dele.aften.replaceChildren(
+    h('button', { type: 'button', class: 'kort aften', onclick: () => gaaTil('madplan', { dato: iDag() }) },
+      h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, dag ? billedeFor(dag.navn) : '🍽️'),
+      h('span', { class: 'vare-tekst' },
+        h('span', { class: 'vare-detalje' }, 'Aftensmad i dag'),
+        h('span', { class: 'vare-navn' }, dag ? dag.navn : 'Ikke valgt endnu')),
+      haandtag && h('span', { class: `aften-haandtag${dag ? ' lavet' : ''}` }, haandtag)));
 }
 
 function tegnSnart(haster) {

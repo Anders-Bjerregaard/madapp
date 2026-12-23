@@ -2,7 +2,7 @@
 
 import * as db from './db.js';
 import {
-  tilstand, indlaes, noterEksport, saetFrysetid,
+  tilstand, indlaes, noterEksport, saetFrysetid, saetForslagTil,
   tilfoejSted, omdoebSted, fjernSted, antalPaaSted,
 } from './tilstand.js';
 import { FRYSETYPER } from './data/frysetyper.js';
@@ -17,17 +17,36 @@ export function aabnIndstillinger() {
   const kopi = h('section', { class: 'sektion' });
   const steder = h('section', { class: 'sektion' });
   const tider = h('section', { class: 'sektion' });
+  const plan = h('section', { class: 'sektion' });
 
   tegnDeling(delt);
+  tegnMadplan(plan);
   tegnKopi(kopi);
   tegnSteder(steder);
   tegnTider(tider);
-  const sektioner = deling.mulig ? [delt, steder, tider, kopi] : [steder, tider, kopi];
+  const sektioner = deling.mulig ? [delt, steder, plan, tider, kopi] : [steder, plan, tider, kopi];
   const ark = aabnArk({ titel: 'Indstillinger', indhold: sektioner, klasse: 'hoej' });
 
   // Hold øje med delingen, så længe arket er åbent.
   const stop = lytDeling(() => { tegnDeling(delt); tegnKopi(kopi); });
   ark.lukket.then(stop);
+}
+
+// --- Madplan ---
+
+function tegnMadplan(sektion) {
+  const kontakt = h('input', {
+    type: 'checkbox', checked: tilstand.forslagTil,
+    onchange: () => saetForslagTil(kontakt.checked),
+  });
+  sektion.replaceChildren(
+    h('h3', null, 'Madplan'),
+    h('label', { class: 'kontakt' },
+      h('span', { class: 'vare-tekst' },
+        h('span', null, 'Vis forslag til retter'),
+        h('span', { class: 'hjaelp' }, 'Forslagene bygger på det, der ligger i fryser og køleskab. Det, der snart bør bruges, kommer først.')),
+      kontakt),
+  );
 }
 
 // --- Deling med andre enheder ---

@@ -5,10 +5,14 @@
 import * as db from './db.js';
 import * as synk from './synk.js';
 import { nytStempel } from './synklogik.js';
+import { sammeNavn } from './navne.js';
 
 export const tilstand = {
   varer: [],
   steder: [],          // frysere og køleskabe: { id, navn, slags: 'fryser' | 'koeleskab' }
+  retter: [],          // gemte retter: { id, navn, ingredienser: [{ navn, maengde, enhed }] }
+  plan: {},            // madplanen, én ret pr. dato: { '2026-12-23': { id, navn, ingredienser, lavet } }
+  forslagTil: true,    // skal appen foreslå retter?
   frysetider: {},      // brugerens rettelser pr. type: { hjortevildt: 12 }
   stregkoder: {},      // det, appen husker om scannede varer: { '5701234…': { navn, enhed, … } }
   sidstSted: null,     // stedet, der sidst blev lagt en vare på
@@ -59,8 +63,9 @@ async function sletDelt(lager, id) {
 
 // Læser alt fra databasen. Kaldes ved opstart, og når andre enheder har ændret noget.
 export async function indlaes() {
-  const [alleVarer, alleSteder, alleStregkoder, indstillinger] = await Promise.all([
+  const [alleVarer, alleSteder, alleStregkoder, indstillinger, alleRetter, helePlanen] = await Promise.all([
     db.alle('varer'), db.alle('frysere'), db.alle('stregkoder'), db.alle('indstillinger'),
+    db.alle('retter'), db.alle('plan'),
   ]);
   const findes = (post) => !post.slettet;
   const varer = alleVarer.filter(findes);
@@ -85,6 +90,9 @@ export async function indlaes() {
   // Ældre varer kalder stedet "fryserId".
   tilstand.varer = varer.map(({ fryserId, ...vare }) => ({ ...vare, stedId: vare.stedId ?? fryserId }));
   tilstand.stregkoder = Object.fromEntries(stregkoder.map(({ id, aendret, usendt, ...rest }) => [id, rest]));
+  tilstand.retter = alleRetter.filter(findes).sort((a, b) => a.navn.localeCompare(b.navn, 'da'));
+  tilstand.plan = Object.fromEntries(helePlanen.filter(findes).map((dag) => [dag.id, dag]));
+  tilstand.forslagTil = gemt.forslagTil ?? true;
   tilstand.frysetider = gemt.frysetider ?? {};
   tilstand.sidstSted = gemt.sidstSted ?? null;
   tilstand.sidstEksport = gemt.sidstEksport ?? null;
@@ -173,6 +181,59 @@ export async function fjernSted(id) {
   tilstand.steder = tilstand.steder.filter((s) => s.id !== id);
   meld();
   return true;
+}
+
+// --- Madplan og retter ---
+
+// Sætter en ret på en dag (én ret pr. dag). ret: { navn, ingredienser, lavet? }
+export async function saetPlan(dato, ret) {
+  const dag = await gemDelt('plan', {
+    id: dato,
+    navn: ret.navn,
+    ingredienser: ret.ingredienser.map(({ navn, maengde, enhed }) => ({ navn, maengde, enhed })),
+    lavet: Boolean(ret.lavet),
+  });
+  tilstand.plan = { ...tilstand.plan, [dato]: dag };
+  meld();
+  return dag;
+}
+
+// Tager retten af dagen og giver den tilbage, så det kan fortrydes med saetPlan.
+export async function rydPlan(dato) {
+  const dag = tilstand.plan[dato];
+  if (!dag) return null;
+  await sletDelt('plan', dato);
+  const { [dato]: fjernet, ...resten } = tilstand.plan;
+  tilstand.plan = resten;
+  meld();
+  return dag;
+}
+
+// Gemmer en ret under "Dine retter", så den kan vælges igen. Findes navnet allerede,
+// får retten de nye ingredienser.
+export async function huskRet(navn, ingredienser) {
+  const kendt = tilstand.retter.find((ret) => sammeNavn(ret.navn, navn));
+  const ret = await gemDelt('retter', {
+    ...(kendt ?? { id: nytId(), oprettet: Date.now() }),
+    navn: kendt?.navn ?? navn.trim(),
+    ingredienser: ingredienser.map((i) => ({ navn: i.navn, maengde: i.maengde, enhed: i.enhed })),
+  });
+  tilstand.retter = [...tilstand.retter.filter((r) => r.id !== ret.id), ret]
+    .sort((a, b) => a.navn.localeCompare(b.navn, 'da'));
+  meld();
+  return ret;
+}
+
+export async function fjernRet(id) {
+  await sletDelt('retter', id);
+  tilstand.retter = tilstand.retter.filter((ret) => ret.id !== id);
+  meld();
+}
+
+export async function saetForslagTil(til) {
+  await gemIndstilling('forslagTil', til);
+  tilstand.forslagTil = til;
+  meld();
 }
 
 // --- Stregkoder ---

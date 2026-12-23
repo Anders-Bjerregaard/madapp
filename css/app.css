@@ -881,6 +881,235 @@ select {
 }
 .scan-status.fejlet { color: #F5CFC7; }
 
+/* --- Madplan --- */
+
+.ugevalg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 14px;
+}
+.ugetekst {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.ugenavn {
+  font-size: 19px;
+  font-weight: 700;
+}
+.ugetekst .linkknap {
+  min-height: 32px;
+  font-size: 15px;
+}
+.rund.lille {
+  width: 46px;
+  height: 46px;
+  padding-bottom: 4px;
+}
+
+.dagliste {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 720px) {
+  .dagliste { grid-template-columns: 1fr 1fr; }
+}
+.dag-hoved {
+  flex: 1;
+  min-width: 0;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 6px 10px 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.dag-dato {
+  flex: none;
+  width: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+.dag-navn {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--daempet);
+}
+.dag-tal {
+  font-size: 23px;
+  font-weight: 700;
+}
+.dag.idag .dag-dato {
+  padding: 5px 0;
+  border-radius: 14px;
+  background: var(--accent);
+}
+.dag.idag .dag-navn,
+.dag.idag .dag-tal { color: #fff; }
+.dag.foer .dag-dato,
+.dag.lavet .vare-navn { opacity: 0.55; }
+.dag-status {
+  font-size: 15px;
+  color: var(--daempet);
+}
+.dag-status.har-alt {
+  color: var(--accent-moerk);
+  font-weight: 600;
+}
+.maerke.lavet {
+  background: var(--accent-flade);
+  color: var(--accent-moerk);
+}
+
+.tom-dag {
+  border: 1.5px dashed var(--linje);
+  border-radius: var(--radius);
+}
+.tom-dag .dag-hoved { width: 100%; }
+.tom-dag .dag-hoved:active { background: var(--felt); border-radius: var(--radius); }
+.dag-vaelg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-moerk);
+  font-weight: 600;
+}
+.tom-dag.foer .dag-vaelg { color: var(--daempet); font-weight: 400; }
+
+/* Lister med retter: forslag, egne retter og idéer */
+.retliste { overflow: hidden; }
+.retliste li + li { border-top: 1px solid var(--linje); }
+.ret-raekke {
+  width: 100%;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.ret-raekke:active { background: var(--felt); }
+.ret-raekke .vare-navn { font-size: 17px; }
+.ret-raekke.nyret {
+  margin-bottom: 18px;
+  color: var(--accent-moerk);
+}
+.nyret .vare-ikon { background: var(--accent-flade); }
+.retsoeg { margin-bottom: 18px; }
+.retafsnit { margin-bottom: 20px; }
+.retafsnit h3 {
+  margin: 0 4px 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--daempet);
+}
+.egen-ret {
+  display: flex;
+  align-items: center;
+}
+.egen-ret .ret-raekke { flex: 1; min-width: 0; }
+.fjern-ret {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--daempet);
+  font-size: 24px;
+  line-height: 1;
+}
+.fjern-ret:active { background: var(--felt); }
+.inspiration { margin: -8px 4px 20px; }
+.blok .inspiration { margin: 10px 4px 0; }
+
+/* Ingredienser i en ret */
+.ingredienser {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ingrediens {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 84px 36px;
+  align-items: center;
+  gap: 6px;
+}
+.ingrediens input,
+.ingrediens select {
+  height: 48px;
+  padding: 0 10px;
+}
+.ingrediens .ing-maengde { text-align: center; }
+.ingrediens select { padding-right: 26px; background-position: right 6px center; background-size: 16px; }
+.ingrediens .fjern-ret { width: 36px; height: 44px; }
+.linkknap.midt {
+  align-self: center;
+  text-align: center;
+}
+
+/* Lavet: hvad skal trækkes fra? */
+.ark-tekst { margin: 0 4px 14px; }
+.tjekliste {
+  margin-bottom: 18px;
+  overflow: hidden;
+}
+.tjekraekke {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+}
+.tjekraekke + .tjekraekke { border-top: 1px solid var(--linje); }
+.tjekraekke input,
+.kontakt input {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  accent-color: var(--accent);
+}
+.kontakt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+/* Forsiden: dagens ret */
+.aftenblok { margin-top: 14px; }
+.aften {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 0;
+  text-align: left;
+  transition: transform 0.14s;
+}
+.aften:active { transform: scale(0.98); }
+.aften-haandtag {
+  flex: none;
+  color: var(--accent-moerk);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.aften-haandtag.lavet { text-decoration: none; }
+
 /* --- Indstillinger --- */
 
 .sektion {

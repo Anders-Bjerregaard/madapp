@@ -1,0 +1,314 @@
+// Arkene til madplanen: vælg en ret til en dag, ret rettens ingredienser,
+// og markér den som lavet (med spørgsmål om, hvad der skal trækkes fra).
+
+import {
+  tilstand, saetPlan, rydPlan, huskRet, fjernRet, gemVare, fjernVare, slagsFor, stedFor, stedTekst,
+} from './tilstand.js';
+import { IDEER, billedeFor } from './data/retter.js';
+import { ENHEDER, visTal, laesTal, afrund, visMaengde } from './data/enheder.js';
+import { medStatus } from './holdbarhed.js';
+import { fordel } from './lager.js';
+import { sammeNavn } from './navne.js';
+import { findForslag, udenForslag } from './forslag.js';
+import { iDag, visUgedag, visKortDato } from './dato.js';
+import { h, ikon, aabnArk, bekraeft, toast } from './ui.js';
+
+const stort = (tekst) => tekst.charAt(0).toUpperCase() + tekst.slice(1);
+const dagTitel = (dato) => `${stort(visUgedag(dato))} ${visKortDato(dato)}`;
+const kopi = (ingredienser) => ingredienser.map(({ navn, maengde, enhed }) => ({ navn, maengde, enhed }));
+
+function varerMedStatus() {
+  return medStatus(tilstand.varer, slagsFor, iDag(), tilstand.frysetider);
+}
+
+// Alle retter, der kan vælges: dine egne først, så idéerne (uden dem, du allerede har gemt).
+export function alleRetter() {
+  const egne = tilstand.retter.map((ret) => ({ ...ret, egen: true, ikon: billedeFor(ret.navn) }));
+  const ideer = IDEER.filter((ide) => !egne.some((ret) => sammeNavn(ret.navn, ide.navn)));
+  return { egne, ideer };
+}
+
+// Forslag ud fra det, der ligger hjemme. Tom liste, når forslag er slået fra.
+// (Fjernes forslagene helt, skal denne funktion bare svare med tomme lister.)
+export function forslagNu(hoejst = 4, undtagen = []) {
+  if (!tilstand.forslagTil) return { forslag: [], inspiration: [] };
+  const { egne, ideer } = alleRetter();
+  const varer = varerMedStatus();
+  const retter = [...egne, ...ideer].filter((ret) => !undtagen.some((navn) => sammeNavn(navn, ret.navn)));
+  const forslag = findForslag(retter, varer, hoejst);
+  return { forslag, inspiration: udenForslag(varer, forslag) };
+}
+
+// Sætter en ret fra listen på en dag og husker den under "Dine retter".
+// "luk" lukker det ark, retten blev valgt i, før beskeden vises.
+export async function brugRet(dato, ret, luk = () => {}) {
+  await saetPlan(dato, { navn: ret.navn, ingredienser: kopi(ret.ingredienser) });
+  if (!ret.egen) await huskRet(ret.navn, ret.ingredienser);
+  luk();
+  toast(`${ret.navn} er sat på ${visUgedag(dato)}`);
+}
+
+// En række med en ret, til listerne i arkene og på Madplan-fanen.
+export function retRaekke(ret, undertekst, vedTryk) {
+  return h('button', { type: 'button', class: 'ret-raekke', onclick: vedTryk },
+    h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, ret.ikon ?? billedeFor(ret.navn)),
+    h('span', { class: 'vare-tekst' },
+      h('span', { class: 'vare-navn' }, ret.navn),
+      undertekst && h('span', { class: 'vare-detalje' }, undertekst)));
+}
+
+const ingredienserKort = (ret) => ret.ingredienser.map((i) => i.navn).slice(0, 4).join(', ')
+  + (ret.ingredienser.length > 4 ? ' …' : '');
+
+// --- Vælg en ret til en dag ---
+
+export function aabnRetvalg(dato) {
+  const soeg = h('input', {
+    type: 'text', id: 'ret-soeg', placeholder: 'Skriv en ret, fx lasagne', 'aria-label': 'Skriv en ret',
+    autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', oninput: () => tegn(),
+  });
+  const liste = h('div', { class: 'retvalg' });
+  const ark = aabnArk({
+    titel: dagTitel(dato),
+    klasse: 'hoej',
+    indhold: [
+      h('form', { class: 'retsoeg', onsubmit: (e) => { e.preventDefault(); if (soeg.value.trim()) nyRet(soeg.value.trim()); } }, soeg),
+      liste,
+    ],
+  });
+
+  const vaelg = (ret) => brugRet(dato, ret, () => ark.luk());
+
+  // En ret, der ikke findes i forvejen: sæt den på dagen, og åbn den, så ingredienserne kan skrives ind.
+  async function nyRet(navn) {
+    const { egne, ideer } = alleRetter();
+    const kendt = [...egne, ...ideer].find((ret) => sammeNavn(ret.navn, navn));
+    if (kendt) {
+      await vaelg(kendt);
+      return;
+    }
+    await saetPlan(dato, { navn, ingredienser: [] });
+    await huskRet(navn, []);
+    ark.luk();
+    await ark.lukket;
+    aabnRetark(dato, { nyRet: true });
+  }
+
+  function afsnit(titel, raekker) {
+    if (raekker.length === 0) return null;
+    return h('section', { class: 'retafsnit' }, h('h3', null, titel), h('ul', { class: 'kort retliste' }, raekker.map((r) => h('li', null, r))));
+  }
+
+  function tegn() {
+    const tekst = soeg.value.trim();
+    const { egne, ideer } = alleRetter();
+    const passer = (ret) => ret.navn.toLowerCase().includes(tekst.toLowerCase());
+
+    if (tekst) {
+      const findes = [...egne, ...ideer].some((ret) => sammeNavn(ret.navn, tekst));
+      liste.replaceChildren(...[
+        !findes && h('button', { type: 'button', class: 'kort ret-raekke nyret', onclick: () => nyRet(tekst) },
+          h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, ikon('plus', 24)),
+          h('span', { class: 'vare-tekst' },
+            h('span', { class: 'vare-navn' }, `Brug “${tekst}”`),
+            h('span', { class: 'vare-detalje' }, 'Ny ret. Du kan skrive ingredienser på bagefter.'))),
+        afsnit('Dine retter', egne.filter(passer).map((ret) => egenRaekke(ret))),
+        afsnit('Idéer', ideer.filter(passer).map((ret) => retRaekke(ret, ingredienserKort(ret), () => vaelg(ret)))),
+      ].filter(Boolean));
+      return;
+    }
+
+    const { forslag, inspiration } = forslagNu(4);
+    liste.replaceChildren(...[
+      afsnit('Forslag ud fra det, du har', forslag.map((f) => retRaekke(f.ret, f.grund, () => vaelg(f.ret)))),
+      inspiration.length > 0 && h('p', { class: 'hjaelp inspiration' },
+        `Bør ${forslag.length > 0 ? 'også ' : ''}bruges snart: ${inspiration.map((vare) => vare.navn).slice(0, 5).join(', ')}.`),
+      afsnit('Dine retter', egne.map((ret) => egenRaekke(ret))),
+      afsnit('Idéer', ideer.map((ret) => retRaekke(ret, ingredienserKort(ret), () => vaelg(ret)))),
+    ].filter(Boolean));
+  }
+
+  // Egne retter kan fjernes fra listen igen.
+  function egenRaekke(ret) {
+    const undertekst = ret.ingredienser.length > 0 ? ingredienserKort(ret) : 'Ingen ingredienser skrevet ind';
+    return h('div', { class: 'egen-ret' },
+      retRaekke(ret, undertekst, () => vaelg(ret)),
+      h('button', {
+        type: 'button', class: 'fjern-ret', 'aria-label': `Fjern ${ret.navn} fra dine retter`,
+        onclick: async () => {
+          const ja = await bekraeft({ titel: `Fjern ${ret.navn}?`, tekst: 'Retten forsvinder fra dine retter. Madplanen ændres ikke.', ja: 'Fjern' });
+          if (!ja) return;
+          await fjernRet(ret.id);
+          tegn();
+        },
+      }, '×'));
+  }
+
+  tegn();
+}
+
+// --- Ret dagens ret: navn og ingredienser ---
+
+export function aabnRetark(dato, { nyRet = false } = {}) {
+  const dag = tilstand.plan[dato];
+  if (!dag) return;
+
+  const navn = h('input', {
+    type: 'text', id: 'ret-navn', value: dag.navn, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done',
+  });
+  const raekker = h('div', { class: 'ingredienser' });
+  const fejl = h('p', { class: 'fejl', role: 'alert', hidden: true });
+
+  function tilfoejRaekke(ingrediens = { navn: '', maengde: 1, enhed: 'stk' }) {
+    const raekke = h('div', { class: 'ingrediens' },
+      h('input', {
+        type: 'text', class: 'ing-navn', value: ingrediens.navn, placeholder: 'Fx hakket oksekød', 'aria-label': 'Ingrediens',
+        autocomplete: 'off', autocapitalize: 'none', enterkeyhint: 'next',
+      }),
+      h('input', {
+        type: 'text', class: 'ing-maengde', inputmode: 'decimal', value: visTal(ingrediens.maengde), 'aria-label': 'Mængde',
+        autocomplete: 'off', onfocus: (e) => e.target.select(),
+      }),
+      h('select', { class: 'ing-enhed', 'aria-label': 'Enhed' },
+        ENHEDER.map((enhed) => h('option', { value: enhed.id, selected: enhed.id === ingrediens.enhed }, enhed.navn))),
+      h('button', { type: 'button', class: 'fjern-ret', 'aria-label': 'Fjern ingrediens', onclick: () => raekke.remove() }, '×'));
+    raekker.append(raekke);
+    return raekke;
+  }
+  dag.ingredienser.forEach((ingrediens) => tilfoejRaekke(ingrediens));
+  if (dag.ingredienser.length === 0) tilfoejRaekke();
+
+  // Læser felterne. Giver null og viser en forklaring, hvis noget mangler.
+  function laes() {
+    const visFejl = (felt, tekst) => { fejl.textContent = tekst; fejl.hidden = false; felt.focus(); return null; };
+    const rettensNavn = navn.value.trim();
+    if (!rettensNavn) return visFejl(navn, 'Skriv, hvad retten hedder.');
+    const ingredienser = [];
+    for (const raekke of raekker.children) {
+      const ingNavn = raekke.querySelector('.ing-navn');
+      const ingMaengde = raekke.querySelector('.ing-maengde');
+      if (!ingNavn.value.trim()) continue;   // tomme rækker springes over
+      const maengde = laesTal(ingMaengde.value);
+      if (Number.isNaN(maengde) || maengde <= 0) return visFejl(ingMaengde, `Skriv en mængde over 0 for ${ingNavn.value.trim()}.`);
+      ingredienser.push({ navn: ingNavn.value.trim(), maengde: afrund(maengde), enhed: raekke.querySelector('.ing-enhed').value });
+    }
+    fejl.hidden = true;
+    return { navn: rettensNavn, ingredienser };
+  }
+
+  async function gem() {
+    const ret = laes();
+    if (!ret) return null;
+    const gemt = await saetPlan(dato, { ...ret, lavet: dag.lavet });
+    await huskRet(ret.navn, ret.ingredienser);
+    return gemt;
+  }
+
+  const gemOgLuk = async () => {
+    if (!(await gem())) return;
+    ark.luk();
+    toast('Retten er gemt');
+  };
+
+  const formular = h('form', { class: 'formular', onsubmit: (e) => { e.preventDefault(); gemOgLuk(); } },
+    fejl,
+    h('div', { class: 'felt' }, h('label', { for: 'ret-navn' }, 'Ret'), navn),
+    h('div', { class: 'felt' },
+      h('span', { class: 'etiket' }, 'Ingredienser'),
+      raekker,
+      h('button', { type: 'button', class: 'linkknap', onclick: () => tilfoejRaekke().querySelector('.ing-navn').focus() }, '+ Tilføj ingrediens'),
+      h('p', { class: 'hjaelp' }, 'Skriv det, retten skal bruge. Så kan appen se, hvad du har, og hvad der skal købes.')),
+    h('div', { class: 'knapper' },
+      h('button', { type: 'submit', class: 'knap' }, 'Gem'),
+      dag.lavet
+        ? h('button', {
+          type: 'button', class: 'knap sekundaer',
+          onclick: async () => { await saetPlan(dato, { ...dag, lavet: false }); ark.luk(); },
+        }, 'Ikke lavet alligevel')
+        : h('button', {
+          type: 'button', class: 'knap sekundaer',
+          onclick: async () => { if (!(await gem())) return; ark.luk(); await ark.lukket; markerLavet(dato); },
+        }, 'Markér som lavet'),
+      h('button', {
+        type: 'button', class: 'linkknap midt',
+        onclick: async () => { ark.luk(); await ark.lukket; aabnRetvalg(dato); },
+      }, 'Vælg en anden ret'),
+      h('button', {
+        type: 'button', class: 'linkknap midt',
+        onclick: async () => { ark.luk(); fjernFraDag(dato); },
+      }, 'Fjern fra dagen')));
+
+  const ark = aabnArk({ titel: dagTitel(dato), indhold: formular, handling: { tekst: 'Gem', klik: gemOgLuk }, klasse: 'hoej' });
+  if (nyRet) raekker.querySelector('.ing-navn')?.focus();
+}
+
+export async function fjernFraDag(dato) {
+  const dag = await rydPlan(dato);
+  if (dag) toast(`${dag.navn} er taget af ${visUgedag(dato)}`, { fortryd: () => saetPlan(dato, dag) });
+}
+
+// --- Lavet: spørg, før noget trækkes fra ---
+
+export async function markerLavet(dato) {
+  const dag = tilstand.plan[dato];
+  if (!dag || dag.lavet) return;
+  const varer = varerMedStatus().map(({ vare }) => vare);
+  const linjer = fordel(dag.ingredienser, varer);
+
+  // Det, der kan trækkes fra, lagt sammen pr. vare.
+  const traek = new Map();
+  for (const linje of linjer) {
+    for (const { vare, maengde } of linje.brugt) {
+      traek.set(vare.id, { vare, maengde: afrund((traek.get(vare.id)?.maengde ?? 0) + maengde), hele: false });
+    }
+  }
+  // Varer, hvor mængden ikke kan sammenlignes (fx stk. og gram): tilbyd at bruge hele varen.
+  for (const linje of linjer) {
+    if (linje.mangler <= 0) continue;
+    for (const vare of linje.uklare) if (!traek.has(vare.id)) traek.set(vare.id, { vare, maengde: vare.maengde, hele: true });
+  }
+
+  const erLavet = () => saetPlan(dato, { ...dag, lavet: true });
+  if (traek.size === 0) {
+    await erLavet();
+    toast(`${dag.navn} er lavet`, { fortryd: () => saetPlan(dato, { ...dag, lavet: false }) });
+    return;
+  }
+
+  const valg = [...traek.values()].map((post) => {
+    const { vare, maengde, hele } = post;
+    const opbrugt = maengde >= vare.maengde;
+    const tjek = h('input', { type: 'checkbox', checked: !hele });
+    const tekst = hele
+      ? `Hele varen (${visMaengde(vare.maengde, vare.enhed)} i ${stedTekst(stedFor(vare))})`
+      : `${visMaengde(maengde, vare.enhed)} af ${visMaengde(vare.maengde, vare.enhed)} i ${stedTekst(stedFor(vare))}${opbrugt ? ' – så er den brugt op' : ''}`;
+    return { post, tjek, el: h('label', { class: 'tjekraekke' }, tjek, h('span', { class: 'vare-tekst' }, h('span', { class: 'vare-navn' }, vare.navn), h('span', { class: 'vare-detalje' }, tekst))) };
+  });
+
+  const traekFra = async () => {
+    const valgte = valg.filter((v) => v.tjek.checked).map((v) => v.post);
+    for (const { vare, maengde } of valgte) {
+      const rest = afrund(vare.maengde - maengde);
+      if (rest <= 0) await fjernVare(vare.id);
+      else await gemVare({ ...vare, maengde: rest });
+    }
+    await erLavet();
+    ark.luk();
+    const antal = valgte.length === 1 ? '1 vare' : `${valgte.length} varer`;
+    toast(valgte.length > 0 ? `${dag.navn} er lavet. ${antal} er trukket fra.` : `${dag.navn} er lavet`);
+  };
+
+  const ark = aabnArk({
+    titel: 'Træk varerne fra?',
+    indhold: [
+      h('p', { class: 'ark-tekst' }, `Du har lavet ${dag.navn}. Skal det, du har brugt, trækkes fra? Fjern fluebenet ved det, der skal blive liggende.`),
+      h('div', { class: 'kort tjekliste' }, valg.map((v) => v.el)),
+      h('div', { class: 'knapper' },
+        h('button', { type: 'button', class: 'knap', onclick: traekFra }, 'Træk fra'),
+        h('button', {
+          type: 'button', class: 'knap sekundaer',
+          onclick: async () => { await erLavet(); ark.luk(); toast(`${dag.navn} er lavet. Intet er trukket fra.`); },
+        }, 'Nej, lad dem ligge')),
+    ],
+  });
+}

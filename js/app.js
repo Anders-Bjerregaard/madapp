@@ -3,6 +3,7 @@
 import { tilstand, indlaes, meld } from './tilstand.js';
 import * as hjem from './hjem.js';
 import * as varer from './varer.js';
+import * as madplan from './madplan.js';
 import { aabnIndstillinger } from './indstillinger.js';
 import { saetNavigator } from './rute.js';
 import * as synk from './synk.js';
@@ -19,7 +20,7 @@ const paaVej = (tekst) => ({
 const FANER = [
   { id: 'hjem', navn: 'Hjem', ikon: 'hus', modul: hjem },
   { id: 'varer', navn: 'Varer', ikon: 'koeleskab', modul: varer },
-  { id: 'madplan', navn: 'Madplan', ikon: 'kalender', modul: paaVej('Her kommer ugens madplan.') },
+  { id: 'madplan', navn: 'Madplan', ikon: 'kalender', modul: madplan },
   { id: 'indkoeb', navn: 'Indkøb', ikon: 'kurv', modul: paaVej('Her kommer indkøbslisten.') },
 ];
 

@@ -70,6 +70,32 @@ export function visKortDato(dato) {
 const UGEDAGE = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
 const MAANEDER_LANGE = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
 
+// Ugedagen som tal: 0 = mandag … 6 = søndag.
+export function ugedagNr(dato) {
+  return (new Date(somUtc(dato)).getUTCDay() + 6) % 7;
+}
+
+// Mandagen i den uge, datoen ligger i.
+export function mandagFor(dato) {
+  return plusDage(dato, -ugedagNr(dato));
+}
+
+// Ugenummer, som det står i kalenderen (uge 1 er ugen med årets første torsdag).
+export function ugenummer(dato) {
+  const torsdag = plusDage(mandagFor(dato), 3);
+  return Math.floor(dageMellem(somTekst(dele(torsdag).aar, 1, 1), torsdag) / 7) + 1;
+}
+
+// "onsdag"
+export function visUgedag(dato) {
+  return UGEDAGE[new Date(somUtc(dato)).getUTCDay()];
+}
+
+// Dagen i måneden som tal: 23
+export function dagIMaaned(dato) {
+  return dele(dato).dag;
+}
+
 // "onsdag 23. december"
 export function visLangDato(dato) {
   const { maaned, dag } = dele(dato);
