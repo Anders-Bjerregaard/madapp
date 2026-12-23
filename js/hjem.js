@@ -1,0 +1,102 @@
+// Forsiden: det, du ser, når appen åbner. Hvad bør bruges snart, og hvad ligger hvor.
+
+import { tilstand, lyt, stedFor, slagsFor } from './tilstand.js';
+import { medStatus, boerBrugesSnart, ikonFor } from './holdbarhed.js';
+import { visMaengde } from './data/enheder.js';
+import { iDag } from './dato.js';
+import { h, ikon } from './ui.js';
+import { gaaTil } from './rute.js';
+import { aabnVareark } from './vareark.js';
+import { skrivVare, scanVare } from './tilfoej.js';
+
+const VIS_HOEJST = 4;   // så mange "brug snart"-varer vises på forsiden
+let dele;
+
+export function opret(beholder) {
+  dele = {
+    snart: h('section', { class: 'blok' }),
+    steder: h('section', { class: 'blok' }),
+  };
+  beholder.append(
+    h('div', { class: 'genveje' },
+      h('button', { type: 'button', class: 'genvej vigtig', onclick: () => scanVare() },
+        ikon('scan', 34), h('span', null, 'Scan vare')),
+      h('button', { type: 'button', class: 'genvej', onclick: () => skrivVare() },
+        ikon('plus', 34), h('span', null, 'Skriv vare'))),
+    dele.snart,
+    dele.steder,
+  );
+  lyt(opdater);
+  opdater();
+}
+
+// Hilsen efter tidspunktet på dagen. Bruges som overskrift af app.js.
+export function hilsen(nu = new Date()) {
+  const time = nu.getHours();
+  if (time < 5) return 'God nat';
+  if (time < 10) return 'God morgen';
+  if (time < 12) return 'God formiddag';
+  if (time < 18) return 'God eftermiddag';
+  return 'God aften';
+}
+
+export function opdater() {
+  if (!dele) return;
+  const varer = medStatus(tilstand.varer, slagsFor, iDag(), tilstand.frysetider);
+  tegnSnart(varer.filter(({ status }) => boerBrugesSnart(status)));
+  tegnSteder(varer);
+}
+
+function tegnSnart(haster) {
+  if (tilstand.varer.length === 0) {
+    dele.snart.replaceChildren(
+      h('div', { class: 'kort velkommen' },
+        h('div', { class: 'velkommen-ikon', 'aria-hidden': 'true' }, '🧊'),
+        h('h2', null, 'Velkommen'),
+        h('p', null, 'Start med at lægge det ind, du har i fryseren og køleskabet. Scan stregkoden, eller skriv varen selv.')));
+    return;
+  }
+  if (haster.length === 0) {
+    dele.snart.replaceChildren(
+      h('h2', { class: 'blok-titel' }, 'Brug snart'),
+      h('div', { class: 'kort ro' },
+        h('span', { class: 'ro-ikon', 'aria-hidden': 'true' }, ikon('flueben', 26)),
+        h('span', null, 'Alt har god tid lige nu.')));
+    return;
+  }
+
+  const raekker = haster.slice(0, VIS_HOEJST).map(({ vare, status }) =>
+    h('li', null,
+      h('button', { type: 'button', class: `snart-raekke ${status.niveau}`, onclick: () => aabnVareark(vare) },
+        h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, ikonFor(vare)),
+        h('span', { class: 'vare-tekst' },
+          h('span', { class: 'vare-navn' }, vare.navn),
+          h('span', { class: 'vare-detalje' }, `${visMaengde(vare.maengde, vare.enhed)} · ${stedFor(vare).navn} · ${status.tidTekst}`)),
+        h('span', { class: 'maerke' }, status.besked))));
+
+  dele.snart.replaceChildren(
+    h('div', { class: 'blok-top' },
+      h('h2', { class: 'blok-titel' }, 'Brug snart'),
+      h('button', { type: 'button', class: 'linkknap', onclick: () => gaaTil('varer', { kunSnart: true }) },
+        haster.length > VIS_HOEJST ? `Se alle ${haster.length}` : 'Se i listen')),
+    h('ul', { class: 'kort snartliste' }, raekker));
+}
+
+function tegnSteder(varer) {
+  const fliser = tilstand.steder.map((sted) => {
+    const her = varer.filter(({ vare }) => stedFor(vare).id === sted.id);
+    const haster = her.filter(({ status }) => boerBrugesSnart(status)).length;
+    const antal = her.length === 1 ? '1 vare' : `${her.length} varer`;
+    let linje = 'Tomt';
+    if (haster > 0) linje = haster === 1 ? '1 bør bruges snart' : `${haster} bør bruges snart`;
+    else if (her.length > 0) linje = 'Alt har god tid';
+    return h('button', { type: 'button', class: `flise ${sted.slags}`, onclick: () => gaaTil('varer', { stedId: sted.id }) },
+      h('span', { class: 'flise-ikon', 'aria-hidden': 'true' }, ikon(sted.slags === 'koeleskab' ? 'koeleskab' : 'snefnug', 28)),
+      h('span', { class: 'flise-navn' }, sted.navn),
+      h('span', { class: 'flise-antal' }, antal),
+      h('span', { class: `flise-linje${haster > 0 ? ' haster' : ''}` }, linje));
+  });
+  dele.steder.replaceChildren(
+    h('h2', { class: 'blok-titel' }, 'Det har vi'),
+    h('div', { class: 'fliser' }, fliser));
+}

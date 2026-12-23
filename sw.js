@@ -4,7 +4,7 @@
 // svarer nettet ikke inden for et par sekunder, bruges den gemte udgave.
 // Dine data berøres ikke af dette; de ligger i telefonens database.
 
-const LAGER = 'madapp-filer-v1';
+const LAGER = 'madapp-filer-v2';
 
 // Alle filer, appen består af. Kommer der en ny fil til, skal den med her
 // (testen i test/sw.test.js siger til, hvis en fil mangler).
@@ -14,16 +14,28 @@ const FILER = [
   'manifest.webmanifest',
   'css/app.css',
   'js/app.js',
-  'js/db.js',
   'js/dato.js',
+  'js/db.js',
   'js/frysetid.js',
-  'js/fryser.js',
+  'js/hjem.js',
+  'js/holdbarhed.js',
   'js/indstillinger.js',
+  'js/rute.js',
+  'js/scan.js',
+  'js/stregkode.js',
+  'js/swipe.js',
+  'js/tilfoej.js',
   'js/tilstand.js',
   'js/ui.js',
   'js/vareark.js',
+  'js/varer.js',
   'js/data/enheder.js',
   'js/data/frysetyper.js',
+  'js/data/ikoner.js',
+  'js/data/koeleskab.js',
+  'js/vendor/barcode/ponyfill.js',
+  'js/vendor/barcode/zxing-exported.js',
+  'js/vendor/barcode/zxing_reader.wasm',
   'icons/ikon-180.png',
   'icons/ikon-192.png',
   'icons/ikon-512.png',

@@ -25,10 +25,20 @@ function passer(regel, tekst, ord) {
   );
 }
 
+function opdel(navn) {
+  const tekst = String(navn).toLowerCase();
+  return { tekst, ord: tekst.split(/[^a-zæøåäöüéèô0-9]+/).filter(Boolean) };
+}
+
+// Passer en regel (del, helt, start, slut) på et navn? Bruges også til ikoner.
+export function navnPasser(regel, navn) {
+  const { tekst, ord } = opdel(navn);
+  return passer(regel, tekst, ord);
+}
+
 // Gætter varens type ud fra navnet. Brugeren kan altid rette gættet.
 export function gaetType(navn) {
-  const tekst = String(navn).toLowerCase();
-  const ord = tekst.split(/[^a-zæøåäöüéèô0-9]+/).filter(Boolean);
+  const { tekst, ord } = opdel(navn);
   for (const regel of GAETTEREGLER) {
     if (!passer(regel, tekst, ord)) continue;
     const undtaget = (regel.undtagen ?? []).some((type) =>

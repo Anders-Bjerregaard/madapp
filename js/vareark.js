@@ -1,33 +1,78 @@
-// Arket til at tilføje en ny vare eller rette en, der ligger i fryseren.
+// Arket til at tilføje en ny vare eller rette en, der ligger i fryser eller køleskab.
 
-import { tilstand, nytId, gemVare, fjernVare, fryserFor } from './tilstand.js';
+import { tilstand, nytId, gemVare, fjernVare, stedFor, stedTekst, foreslaaetSted, huskStregkode } from './tilstand.js';
 import { FRYSETYPER, STANDARDTYPE } from './data/frysetyper.js';
+import { HOLDBAR_GENVEJE } from './data/koeleskab.js';
 import { ENHEDER, enhedFra, visTal, laesTal, afrund } from './data/enheder.js';
 import { gaetType, maanederForType, visMaaneder } from './frysetid.js';
-import { iDag, plusMaaneder, visDato } from './dato.js';
+import { iDag, plusDage, plusMaaneder, visDato } from './dato.js';
 import { h, aabnArk, toast, taeller } from './ui.js';
 
-function nyVare(fryserId) {
+const SCANHJAELP = {
+  net: 'Fundet ud fra stregkoden. Ret navnet, hvis det er forkert.',
+  husket: 'Du har scannet den før.',
+  ukendt: 'Varen blev ikke fundet. Skriv navnet, så husker appen det til næste gang.',
+  offline: 'Der er ikke net lige nu. Skriv navnet, så husker appen det til næste gang.',
+};
+
+function nyVare(stedId) {
   return {
     id: nytId(),
     navn: '',
     maengde: 1,
     enhed: 'stk',
-    frosset: iDag(),
+    frosset: iDag(),   // datoen, varen blev lagt i fryseren eller køleskabet
     type: STANDARDTYPE,
-    maaneder: null,   // null = brug typens frysetid
-    fryserId,
+    maaneder: null,    // fryser: null = brug typens frysetid
+    holdbar: null,     // køleskab: datoen fra pakken, hvis den er skrevet ind
+    stedId,
   };
 }
 
 // vare = null åbner arket til en ny vare.
-export function aabnVareark(vare = null, { fryserId } = {}) {
+//   stedId:        stedet, der foreslås
+//   forslag:       svar fra et stregkodeopslag ({ kilde, navn, maengde, enhed, type })
+//   stregkode:     koden, der blev scannet
+//   vedScanNaeste: funktion, der åbner scanneren igen (giver knappen "Gem og scan næste")
+export function aabnVareark(vare = null, { stedId, forslag, stregkode, vedScanNaeste } = {}) {
   const ny = !vare;
-  let udkast = ny ? nyVare(fryserId ?? tilstand.frysere[0].id) : { ...vare, fryserId: fryserFor(vare).id };
+  let udkast = ny ? nyVare(foreslaaetSted(stedId).id) : { ...vare, stedId: stedFor(vare).id };
   let gaetTypen = ny;   // typen følger navnet, indtil jeg selv vælger en
 
+  if (ny && forslag?.navn) {
+    udkast.navn = forslag.navn;
+    udkast.type = forslag.type ?? gaetType(forslag.navn);
+    if (forslag.maengde) { udkast.maengde = forslag.maengde; udkast.enhed = forslag.enhed ?? udkast.enhed; }
+  }
+  if (ny && stregkode) udkast.stregkode = stregkode;
+
+  const sted = () => tilstand.steder.find((s) => s.id === udkast.stedId) ?? tilstand.steder[0];
+  const iKoeleskab = () => sted().slags === 'koeleskab';
   const typensMaaneder = () => maanederForType(udkast.type, tilstand.frysetider);
   const gaeldendeMaaneder = () => udkast.maaneder ?? typensMaaneder();
+
+  // Sted
+  const steder = h('div', { class: 'valg', role: 'radiogroup', 'aria-label': 'Hvor ligger varen' },
+    tilstand.steder.map((s) => h('label', null,
+      h('input', {
+        type: 'radio', name: 'sted', value: s.id, checked: s.id === udkast.stedId,
+        onchange: () => skiftSted(s.id),
+      }),
+      h('span', { class: 'chip' }, s.navn))));
+
+  function skiftSted(id) {
+    const foer = sted().slags;
+    udkast.stedId = id;
+    if (sted().slags !== foer) {
+      // Flyttes varen mellem fryser og køleskab, begynder tiden forfra i dag.
+      udkast.frosset = iDag();
+      udkast.maaneder = null;
+      udkast.holdbar = null;
+      dato.value = udkast.frosset;
+      holdbar.value = '';
+    }
+    visFelter();
+  }
 
   // Navn
   const navn = h('input', {
@@ -37,9 +82,11 @@ export function aabnVareark(vare = null, { fryserId } = {}) {
       if (!gaetTypen) return;
       udkast.type = gaetType(navn.value);
       type.value = udkast.type;
-      visFrysetid();
+      visFelter();
     },
   });
+  const navnHjaelp = h('p', { class: 'hjaelp' }, SCANHJAELP[forslag?.kilde] ?? '');
+  navnHjaelp.hidden = !navnHjaelp.textContent;
 
   // Mængde og enhed
   const maengde = h('input', {
@@ -56,32 +103,58 @@ export function aabnVareark(vare = null, { fryserId } = {}) {
       h('input', { type: 'radio', name: 'enhed', value: enhed.id, checked: enhed.id === udkast.enhed, onchange: () => { udkast.enhed = enhed.id; } }),
       h('span', { class: 'chip' }, enhed.navn))));
 
-  // Dato for nedfrysning
+  // Dato: frosset ned / lagt i køleskabet
+  const datoEtiket = h('label', { for: 'vare-dato' });
   const dato = h('input', {
     type: 'date', id: 'vare-dato', value: udkast.frosset, max: iDag(),
-    oninput: () => { if (dato.value) { udkast.frosset = dato.value; visFrysetid(); } },
+    oninput: () => { if (dato.value) { udkast.frosset = dato.value; visFelter(); } },
   });
+  const datoFelt = h('div', { class: 'felt' }, datoEtiket, dato);
 
-  // Type
+  // Fryser: type og frysetid
   const type = h('select', {
     id: 'vare-type',
-    onchange: () => { gaetTypen = false; udkast.type = type.value; udkast.maaneder = null; visFrysetid(); },
-  }, FRYSETYPER.map((t) => h('option', { value: t.id }, t.navn)));
+    onchange: () => { gaetTypen = false; udkast.type = type.value; udkast.maaneder = null; visFelter(); },
+  }, FRYSETYPER.map((t) => h('option', { value: t.id }, `${t.ikon}  ${t.navn}`)));
   type.value = udkast.type;
   const typeHjaelp = h('p', { class: 'hjaelp' });
+  const typeFelt = h('div', { class: 'felt' }, h('label', { for: 'vare-type' }, 'Type'), type, typeHjaelp);
 
-  // Frysetid for netop denne vare
   const frysetid = taeller({
     vaerdi: gaeldendeMaaneder(), min: 1, max: 60, vis: visMaaneder, navn: 'frysetid',
-    vedAendring: (antal) => { udkast.maaneder = antal === typensMaaneder() ? null : antal; visFrysetid(); },
+    vedAendring: (antal) => { udkast.maaneder = antal === typensMaaneder() ? null : antal; visFelter(); },
   });
   const frysetidHjaelp = h('p', { class: 'hjaelp' });
-  const nulstil = h('button', {
-    type: 'button', class: 'linkknap',
-    onclick: () => { udkast.maaneder = null; visFrysetid(); },
-  });
+  const nulstil = h('button', { type: 'button', class: 'linkknap', onclick: () => { udkast.maaneder = null; visFelter(); } });
+  const frysetidFelt = h('div', { class: 'felt' }, h('span', { class: 'etiket' }, 'Frysetid'), frysetid.el, frysetidHjaelp, nulstil);
 
-  function visFrysetid() {
+  // Køleskab: holdbar til
+  const holdbar = h('input', {
+    type: 'date', id: 'vare-holdbar', value: udkast.holdbar ?? '',
+    oninput: () => { udkast.holdbar = holdbar.value || null; },
+  });
+  const saetHoldbar = (nyDato) => { udkast.holdbar = nyDato; holdbar.value = nyDato ?? ''; };
+  const holdbarFelt = h('div', { class: 'felt' },
+    h('label', { for: 'vare-holdbar' }, 'Holdbar til'),
+    holdbar,
+    h('div', { class: 'valg' },
+      HOLDBAR_GENVEJE.map((g) => h('button', { type: 'button', class: 'chip', onclick: () => saetHoldbar(plusDage(iDag(), g.dage)) }, g.navn)),
+      h('button', { type: 'button', class: 'chip', onclick: () => saetHoldbar(null) }, 'Ingen dato')),
+    h('p', { class: 'hjaelp' }, 'Datoen fra pakken. Du kan springe den over.'));
+
+  const gemKnap = h('button', { type: 'submit', class: 'knap' });
+
+  // Viser de felter, der hører til stedet, og opdaterer hjælpeteksterne.
+  function visFelter() {
+    const koel = iKoeleskab();
+    typeFelt.hidden = koel;
+    frysetidFelt.hidden = koel;
+    holdbarFelt.hidden = !koel;
+    datoFelt.hidden = koel && ny;
+    datoEtiket.textContent = koel ? 'Lagt i køleskabet' : 'Frosset ned';
+    if (ny) gemKnap.textContent = koel ? 'Læg i køleskabet' : 'Læg i fryseren';
+    else gemKnap.textContent = 'Gem';
+
     frysetid.saet(gaeldendeMaaneder());
     frysetidHjaelp.textContent = `Brug helst inden ${visDato(plusMaaneder(udkast.frosset, gaeldendeMaaneder()))}.`;
     nulstil.hidden = udkast.maaneder == null;
@@ -91,12 +164,6 @@ export function aabnVareark(vare = null, { fryserId } = {}) {
       : '';
     typeHjaelp.hidden = !typeHjaelp.textContent;
   }
-
-  // Fryser (vises kun, når der er mere end én)
-  const flereFrysere = tilstand.frysere.length > 1;
-  const fryser = h('select', { id: 'vare-fryser', onchange: () => { udkast.fryserId = fryser.value; } },
-    tilstand.frysere.map((f) => h('option', { value: f.id }, f.navn)));
-  fryser.value = udkast.fryserId;
 
   const fejl = h('p', { class: 'fejl', role: 'alert', hidden: true });
   const visFejl = (felt, tekst) => {
@@ -114,14 +181,25 @@ export function aabnVareark(vare = null, { fryserId } = {}) {
     if (Number.isNaN(antal) || antal < 0 || (ny && antal === 0)) return visFejl(maengde, 'Skriv en mængde over 0.');
     if (!dato.value || dato.value > iDag()) return visFejl(dato, 'Vælg en dato, der ikke ligger i fremtiden.');
     fejl.hidden = true;
-    return { ...udkast, navn: navnet, maengde: afrund(antal), frosset: dato.value };
+    const koel = iKoeleskab();
+    return {
+      ...udkast,
+      navn: navnet,
+      maengde: afrund(antal),
+      frosset: dato.value,
+      maaneder: koel ? null : udkast.maaneder,
+      holdbar: koel ? (holdbar.value || null) : null,
+    };
   }
 
-  async function gem({ fortsaet = false } = {}) {
+  const lagtTekst = (v) => `${v.navn} er lagt i ${stedTekst(stedFor(v))}`;
+
+  // efter: 'luk' | 'en-til' | 'scan'
+  async function gem(efter = 'luk') {
     const faerdig = laes();
     if (!faerdig) return;
 
-    // Sættes mængden til 0 på en vare, der ligger i fryseren, er den brugt op.
+    // Sættes mængden til 0 på en vare, der ligger der i forvejen, er den brugt op.
     if (!ny && faerdig.maengde === 0) {
       await fjernVare(vare.id);
       ark.luk();
@@ -129,34 +207,42 @@ export function aabnVareark(vare = null, { fryserId } = {}) {
       return;
     }
 
-    if (!fortsaet) {
+    if (faerdig.stregkode) {
+      await huskStregkode(faerdig.stregkode, { navn: faerdig.navn, maengde: faerdig.maengde, enhed: faerdig.enhed, type: faerdig.type });
+    }
+
+    if (efter === 'en-til') {
+      // Klar til den næste vare med det samme: behold dato, enhed og sted.
+      udkast = { ...nyVare(udkast.stedId), enhed: udkast.enhed, frosset: udkast.frosset };
+      gaetTypen = true;
+      navn.value = '';
+      navnHjaelp.hidden = true;
+      maengde.value = visTal(udkast.maengde);
+      type.value = udkast.type;
+      holdbar.value = '';
+      visFelter();
+      navn.focus();
       await gemVare(faerdig);
-      ark.luk();
-      toast(ny ? `${faerdig.navn} er lagt i fryseren` : `${faerdig.navn} er rettet`,
-        ny ? { fortryd: () => fjernVare(faerdig.id) } : { fortryd: () => gemVare(vare) });
+      toast(lagtTekst(faerdig), { fortryd: () => fjernVare(faerdig.id) });
       return;
     }
 
-    // Klar til den næste vare med det samme: behold dato, enhed og fryser.
-    udkast = { ...nyVare(udkast.fryserId), enhed: udkast.enhed, frosset: udkast.frosset };
-    gaetTypen = true;
-    navn.value = '';
-    maengde.value = visTal(udkast.maengde);
-    type.value = udkast.type;
-    visFrysetid();
-    navn.focus();
     await gemVare(faerdig);
-    toast(`${faerdig.navn} er lagt i fryseren`, { fortryd: () => fjernVare(faerdig.id) });
+    ark.luk();
+    toast(ny ? lagtTekst(faerdig) : `${faerdig.navn} er rettet`,
+      ny ? { fortryd: () => fjernVare(faerdig.id) } : { fortryd: () => gemVare(vare) });
+    if (efter === 'scan') ark.lukket.then(() => vedScanNaeste(faerdig.stedId));
   }
 
-  async function slet() {
+  async function brugt() {
     await fjernVare(vare.id);
     ark.luk();
-    toast(`${vare.navn} er slettet`, { fortryd: () => gemVare(vare) });
+    toast(`${vare.navn} er markeret som brugt`, { fortryd: () => gemVare(vare) });
   }
 
   const formular = h('form', { class: 'formular', novalidate: true, onsubmit: (e) => { e.preventDefault(); gem(); } },
-    h('div', { class: 'felt' }, h('label', { for: 'vare-navn' }, 'Navn'), navn),
+    tilstand.steder.length > 1 && h('div', { class: 'felt' }, h('span', { class: 'etiket' }, 'Hvor'), steder),
+    h('div', { class: 'felt' }, h('label', { for: 'vare-navn' }, 'Navn'), navn, navnHjaelp),
     h('div', { class: 'felt' },
       h('label', { for: 'vare-maengde' }, 'Mængde'),
       h('div', { class: 'maengde' },
@@ -164,23 +250,25 @@ export function aabnVareark(vare = null, { fryserId } = {}) {
         maengde,
         h('button', { type: 'button', class: 'rund', 'aria-label': 'Større mængde', onclick: () => skift(1) }, '+')),
       enheder),
-    h('div', { class: 'felt' }, h('label', { for: 'vare-dato' }, 'Frosset ned'), dato),
-    h('div', { class: 'felt' }, h('label', { for: 'vare-type' }, 'Type'), type, typeHjaelp),
-    h('div', { class: 'felt' }, h('span', { class: 'etiket' }, 'Frysetid'), frysetid.el, frysetidHjaelp, nulstil),
-    flereFrysere && h('div', { class: 'felt' }, h('label', { for: 'vare-fryser' }, 'Fryser'), fryser),
+    holdbarFelt,
+    datoFelt,
+    typeFelt,
+    frysetidFelt,
     fejl,
     h('div', { class: 'knapper' },
-      h('button', { type: 'submit', class: 'knap' }, ny ? 'Læg i fryseren' : 'Gem'),
-      ny && h('button', { type: 'button', class: 'knap sekundaer', onclick: () => gem({ fortsaet: true }) }, 'Gem og tilføj en til'),
-      !ny && h('button', { type: 'button', class: 'knap stille', onclick: slet }, 'Slet vare')),
+      gemKnap,
+      ny && vedScanNaeste && h('button', { type: 'button', class: 'knap sekundaer', onclick: () => gem('scan') }, 'Gem og scan næste'),
+      ny && !vedScanNaeste && h('button', { type: 'button', class: 'knap sekundaer', onclick: () => gem('en-til') }, 'Gem og tilføj en til'),
+      !ny && h('button', { type: 'button', class: 'knap sekundaer', onclick: brugt }, 'Markér som brugt')),
   );
 
-  visFrysetid();
+  visFelter();
   const ark = aabnArk({
     titel: ny ? 'Ny vare' : 'Ret vare',
     indhold: formular,
     handling: { tekst: 'Gem', klik: () => gem() },
+    klasse: 'hoej',
   });
-  if (ny) navn.focus();
+  if (ny && !udkast.navn) navn.focus();
   return ark;
 }

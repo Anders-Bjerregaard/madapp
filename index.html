@@ -17,13 +17,16 @@
 </head>
 <body>
   <header class="top">
-    <h1 id="titel">Fryser</h1>
+    <div class="top-tekst">
+      <p id="undertitel" class="undertitel" hidden></p>
+      <h1 id="titel">Madapp</h1>
+    </div>
     <button id="aabn-indstillinger" class="ikonknap" type="button" aria-label="Indstillinger og sikkerhedskopi"></button>
   </header>
 
   <main id="indhold"></main>
 
-  <nav id="faner" class="faner" aria-label="Faner"></nav>
+  <nav class="faner" aria-label="Faner"><div id="faner" class="faner-indre"></div></nav>
 
   <noscript><p class="tom">Appen kræver JavaScript.</p></noscript>
   <script type="module" src="js/app.js"></script>

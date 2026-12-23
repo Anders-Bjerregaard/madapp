@@ -5,10 +5,13 @@ import * as db from './db.js';
 
 export const tilstand = {
   varer: [],
-  frysere: [],
+  steder: [],          // frysere og køleskabe: { id, navn, slags: 'fryser' | 'koeleskab' }
   frysetider: {},      // brugerens rettelser pr. type: { hjortevildt: 12 }
+  stregkoder: {},      // det, appen husker om scannede varer: { '5701234…': { navn, enhed, … } }
+  sidstSted: null,     // stedet, der sidst blev lagt en vare på
   sidstEksport: null,  // dato for seneste sikkerhedskopi
   vedvarende: null,    // har browseren lovet ikke at rydde data? true / false / null = ukendt
+  nyeste: null,        // id på den vare, der sidst blev gemt (så den kan fremhæves)
 };
 
 const lyttere = new Set();
@@ -27,21 +30,30 @@ export function nytId() {
 }
 
 export async function indlaes() {
-  const [varer, frysere, indstillinger] = await Promise.all([
-    db.alle('varer'), db.alle('frysere'), db.alle('indstillinger'),
+  const [varer, steder, stregkoder, indstillinger] = await Promise.all([
+    db.alle('varer'), db.alle('frysere'), db.alle('stregkoder'), db.alle('indstillinger'),
   ]);
   const gemt = Object.fromEntries(indstillinger.map((post) => [post.id, post.vaerdi]));
 
-  if (frysere.length === 0) {
-    const foerste = { id: nytId(), navn: 'Fryser', oprettet: Date.now() };
-    await db.gem('frysere', foerste);
-    frysere.push(foerste);
+  // Første gang: opret en fryser og et køleskab. Har appen været brugt før køleskabet
+  // kom til, får den ét køleskab føjet til én gang.
+  if (!gemt.stederOprettet) {
+    const mangler = [];
+    if (!steder.some((s) => (s.slags ?? 'fryser') === 'fryser')) mangler.push({ id: 'fryser', navn: 'Fryser', slags: 'fryser', oprettet: Date.now() });
+    if (!steder.some((s) => s.slags === 'koeleskab')) mangler.push({ id: 'koeleskab', navn: 'Køleskab', slags: 'koeleskab', oprettet: Date.now() + 1 });
+    for (const sted of mangler) await db.gem('frysere', sted);
+    steder.push(...mangler);
+    await gemIndstilling('stederOprettet', true);
   }
-  frysere.sort((a, b) => (a.oprettet ?? 0) - (b.oprettet ?? 0));
 
-  tilstand.varer = varer;
-  tilstand.frysere = frysere;
+  tilstand.steder = steder
+    .map((s) => ({ ...s, slags: s.slags ?? 'fryser' }))
+    .sort((a, b) => (a.oprettet ?? 0) - (b.oprettet ?? 0));
+  // Ældre varer kalder stedet "fryserId".
+  tilstand.varer = varer.map(({ fryserId, ...vare }) => ({ ...vare, stedId: vare.stedId ?? fryserId }));
+  tilstand.stregkoder = Object.fromEntries(stregkoder.map(({ id, ...rest }) => [id, rest]));
   tilstand.frysetider = gemt.frysetider ?? {};
+  tilstand.sidstSted = gemt.sidstSted ?? null;
   tilstand.sidstEksport = gemt.sidstEksport ?? null;
   meld();
 }
@@ -57,6 +69,11 @@ export async function gemVare(vare) {
   const plads = tilstand.varer.findIndex((v) => v.id === vare.id);
   if (plads === -1) tilstand.varer.push(vare);
   else tilstand.varer[plads] = vare;
+  tilstand.nyeste = vare.id;
+  if (vare.stedId !== tilstand.sidstSted) {
+    tilstand.sidstSted = vare.stedId;
+    await gemIndstilling('sidstSted', vare.stedId);
+  }
   meld();
 }
 
@@ -70,40 +87,67 @@ export async function fjernVare(id) {
   return vare;
 }
 
-// --- Frysere ---
+// --- Steder (frysere og køleskabe) ---
 
-// Fryseren, en vare ligger i. Peger varen på en fryser, der ikke findes, bruges den første.
-export function fryserFor(vare) {
-  return tilstand.frysere.find((f) => f.id === vare.fryserId) ?? tilstand.frysere[0];
+// Stedet, en vare ligger på. Peger varen på et sted, der ikke findes, bruges det første.
+export function stedFor(vare) {
+  return tilstand.steder.find((s) => s.id === vare.stedId) ?? tilstand.steder[0];
 }
 
-export function antalIFryser(fryserId) {
-  return tilstand.varer.filter((v) => fryserFor(v).id === fryserId).length;
+// Stedet skrevet i en sætning: "fryseren" eller "køleskabet", når der kun er ét
+// af slagsen; ellers stedets eget navn ("Kummefryser").
+export function stedTekst(sted) {
+  const eneste = tilstand.steder.filter((s) => s.slags === sted.slags).length === 1;
+  if (!eneste) return sted.navn;
+  return sted.slags === 'koeleskab' ? 'køleskabet' : 'fryseren';
 }
 
-export async function tilfoejFryser(navn) {
-  const fryser = { id: nytId(), navn, oprettet: Date.now() };
-  await db.gem('frysere', fryser);
-  tilstand.frysere.push(fryser);
+export function slagsFor(vare) {
+  return stedFor(vare).slags;
+}
+
+export function antalPaaSted(stedId) {
+  return tilstand.varer.filter((v) => stedFor(v).id === stedId).length;
+}
+
+// Stedet, en ny vare foreslås lagt på: det ønskede, ellers det sidst brugte.
+export function foreslaaetSted(oensket) {
+  return tilstand.steder.find((s) => s.id === oensket)
+    ?? tilstand.steder.find((s) => s.id === tilstand.sidstSted)
+    ?? tilstand.steder[0];
+}
+
+export async function tilfoejSted(navn, slags) {
+  const sted = { id: nytId(), navn, slags, oprettet: Date.now() };
+  await db.gem('frysere', sted);
+  tilstand.steder.push(sted);
   meld();
-  return fryser;
+  return sted;
 }
 
-export async function omdoebFryser(id, navn) {
-  const fryser = tilstand.frysere.find((f) => f.id === id);
-  if (!fryser) return;
-  fryser.navn = navn;
-  await db.gem('frysere', fryser);
+export async function omdoebSted(id, navn) {
+  const sted = tilstand.steder.find((s) => s.id === id);
+  if (!sted) return;
+  sted.navn = navn;
+  await db.gem('frysere', sted);
   meld();
 }
 
-// Kun tomme frysere kan fjernes, og der skal altid være mindst én.
-export async function fjernFryser(id) {
-  if (tilstand.frysere.length <= 1 || antalIFryser(id) > 0) return false;
+// Kun tomme steder kan fjernes, og der skal altid være mindst ét.
+export async function fjernSted(id) {
+  if (tilstand.steder.length <= 1 || antalPaaSted(id) > 0) return false;
   await db.slet('frysere', id);
-  tilstand.frysere = tilstand.frysere.filter((f) => f.id !== id);
+  tilstand.steder = tilstand.steder.filter((s) => s.id !== id);
   meld();
   return true;
+}
+
+// --- Stregkoder ---
+
+// Husker, hvad en scannet vare hedder, så den kendes næste gang, også uden net.
+export async function huskStregkode(kode, oplysninger) {
+  await db.gem('stregkoder', { id: kode, ...oplysninger });
+  tilstand.stregkoder[kode] = oplysninger;
 }
 
 // --- Indstillinger ---

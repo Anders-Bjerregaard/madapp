@@ -14,7 +14,7 @@ const rodSti = fileURLToPath(rod);
 
 function filerI(mappe) {
   return readdirSync(join(rodSti, mappe), { recursive: true, withFileTypes: true })
-    .filter((post) => post.isFile())
+    .filter((post) => post.isFile() && !post.name.startsWith('LICENSE'))   // licenstekster skal ikke bruges uden net
     .map((post) => relative(rodSti, join(post.parentPath, post.name)).replaceAll('\\', '/'));
 }
 

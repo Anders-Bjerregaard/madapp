@@ -60,3 +60,18 @@ export function visDato(dato) {
   const { aar, maaned, dag } = dele(dato);
   return `${dag}. ${MAANEDER[maaned - 1]} ${aar}`;
 }
+
+// "23. dec."
+export function visKortDato(dato) {
+  const { maaned, dag } = dele(dato);
+  return `${dag}. ${MAANEDER[maaned - 1]}`;
+}
+
+const UGEDAGE = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
+const MAANEDER_LANGE = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
+
+// "onsdag 23. december"
+export function visLangDato(dato) {
+  const { maaned, dag } = dele(dato);
+  return `${UGEDAGE[new Date(somUtc(dato)).getUTCDay()]} ${dag}. ${MAANEDER_LANGE[maaned - 1]}`;
+}

@@ -5,21 +5,21 @@
 // også rettes inde i appen under Indstillinger. Det er disse tal, appen starter med.
 
 export const FRYSETYPER = [
-  { id: 'hjortevildt', navn: 'Hjortevildt, hele stykker', maaneder: 9, kilde: 'Liebherr' },
-  { id: 'vildt', navn: 'Andet vildt og fuglevildt', maaneder: 6, kilde: 'Forsigtigt skøn' },
-  { id: 'hakket', navn: 'Hakket kød, også af vildt', maaneder: 3, kilde: 'foodsafety.gov (3-4)' },
-  { id: 'okse', navn: 'Oksekød, hele stykker', maaneder: 10, kilde: 'Too Good To Go (10-12)' },
-  { id: 'lam', navn: 'Lam', maaneder: 10, kilde: 'Liebherr' },
-  { id: 'svin', navn: 'Svinekød', maaneder: 6, kilde: 'Too Good To Go, Liebherr' },
-  { id: 'fjerkrae', navn: 'Kylling og andet fjerkræ', maaneder: 4, kilde: 'Too Good To Go' },
-  { id: 'bacon', navn: 'Bacon og pølser', maaneder: 1, kilde: 'Samsung, foodsafety.gov (1-2)' },
-  { id: 'magerfisk', navn: 'Mager fisk', maaneder: 6, kilde: 'Too Good To Go' },
-  { id: 'fedfisk', navn: 'Fed fisk', maaneder: 3, kilde: 'Too Good To Go (3-4)' },
-  { id: 'broed', navn: 'Brød', maaneder: 6, kilde: 'Too Good To Go (6-7)' },
-  { id: 'groent', navn: 'Grøntsager', maaneder: 6, kilde: 'Liebherr (6-12)' },
-  { id: 'frugt', navn: 'Frugt og bær', maaneder: 8, kilde: 'Liebherr (8-12)' },
-  { id: 'faerdigret', navn: 'Færdigretter, supper og rester', maaneder: 3, kilde: 'Liebherr' },
-  { id: 'andet', navn: 'Andet', maaneder: 3, kilde: 'Forsigtigt skøn' },
+  { id: 'hjortevildt', navn: 'Hjortevildt, hele stykker', ikon: '🦌', maaneder: 9, kilde: 'Liebherr' },
+  { id: 'vildt', navn: 'Andet vildt og fuglevildt', ikon: '🦆', maaneder: 6, kilde: 'Forsigtigt skøn' },
+  { id: 'hakket', navn: 'Hakket kød, også af vildt', ikon: '🥩', maaneder: 3, kilde: 'foodsafety.gov (3-4)' },
+  { id: 'okse', navn: 'Oksekød, hele stykker', ikon: '🥩', maaneder: 10, kilde: 'Too Good To Go (10-12)' },
+  { id: 'lam', navn: 'Lam', ikon: '🐑', maaneder: 10, kilde: 'Liebherr' },
+  { id: 'svin', navn: 'Svinekød', ikon: '🐖', maaneder: 6, kilde: 'Too Good To Go, Liebherr' },
+  { id: 'fjerkrae', navn: 'Kylling og andet fjerkræ', ikon: '🍗', maaneder: 4, kilde: 'Too Good To Go' },
+  { id: 'bacon', navn: 'Bacon og pølser', ikon: '🥓', maaneder: 1, kilde: 'Samsung, foodsafety.gov (1-2)' },
+  { id: 'magerfisk', navn: 'Mager fisk', ikon: '🐟', maaneder: 6, kilde: 'Too Good To Go' },
+  { id: 'fedfisk', navn: 'Fed fisk', ikon: '🐟', maaneder: 3, kilde: 'Too Good To Go (3-4)' },
+  { id: 'broed', navn: 'Brød', ikon: '🍞', maaneder: 6, kilde: 'Too Good To Go (6-7)' },
+  { id: 'groent', navn: 'Grøntsager', ikon: '🥦', maaneder: 6, kilde: 'Liebherr (6-12)' },
+  { id: 'frugt', navn: 'Frugt og bær', ikon: '🍓', maaneder: 8, kilde: 'Liebherr (8-12)' },
+  { id: 'faerdigret', navn: 'Færdigretter, supper og rester', ikon: '🍲', maaneder: 3, kilde: 'Liebherr' },
+  { id: 'andet', navn: 'Andet', ikon: '🍽️', maaneder: 3, kilde: 'Forsigtigt skøn' },
 ];
 
 // Typen, en vare får, når navnet ikke siger noget.

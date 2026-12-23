@@ -1,8 +1,11 @@
-// Starter appen og styrer de tre faner i bunden.
+// Starter appen og styrer fanerne i bunden.
 
 import { tilstand, indlaes, meld } from './tilstand.js';
-import * as fryser from './fryser.js';
+import * as hjem from './hjem.js';
+import * as varer from './varer.js';
 import { aabnIndstillinger } from './indstillinger.js';
+import { saetNavigator } from './rute.js';
+import { iDag, visLangDato } from './dato.js';
 import { h, ikon } from './ui.js';
 
 // En fane, der ikke er bygget endnu.
@@ -13,24 +16,40 @@ const paaVej = (tekst) => ({
 });
 
 const FANER = [
-  { id: 'fryser', navn: 'Fryser', ikon: 'snefnug', modul: fryser },
+  { id: 'hjem', navn: 'Hjem', ikon: 'hus', modul: hjem },
+  { id: 'varer', navn: 'Varer', ikon: 'koeleskab', modul: varer },
   { id: 'madplan', navn: 'Madplan', ikon: 'kalender', modul: paaVej('Her kommer ugens madplan.') },
   { id: 'indkoeb', navn: 'Indkøb', ikon: 'kurv', modul: paaVej('Her kommer indkøbslisten.') },
 ];
 
 const titel = document.getElementById('titel');
+const undertitel = document.getElementById('undertitel');
 const indhold = document.getElementById('indhold');
 const bund = document.getElementById('faner');
+let valgtFane = null;
 
-function visFane(id) {
+function visTitel() {
+  const fane = FANER.find((f) => f.id === valgtFane);
+  if (!fane) return;
+  const forside = fane.id === 'hjem';
+  titel.textContent = forside ? hjem.hilsen() : fane.navn;
+  undertitel.textContent = forside ? visLangDato(iDag()) : '';
+  undertitel.hidden = !forside;
+}
+
+function visFane(id, valg) {
+  const skifter = id !== valgtFane;
+  valgtFane = id;
   for (const fane of FANER) {
     const valgt = fane.id === id;
     fane.side.hidden = !valgt;
     if (valgt) fane.knap.setAttribute('aria-current', 'page');
     else fane.knap.removeAttribute('aria-current');
-    if (valgt) titel.textContent = fane.navn;
   }
-  indhold.scrollTop = 0;
+  visTitel();
+  const fane = FANER.find((f) => f.id === id);
+  if (skifter || valg) fane.modul.vis?.(valg);
+  if (skifter) indhold.scrollTop = 0;
 }
 
 async function start() {
@@ -47,18 +66,23 @@ async function start() {
   }
 
   for (const fane of FANER) {
-    fane.side = h('section', { class: 'fane', hidden: true });
+    fane.side = h('section', { class: `fane fane-${fane.id}`, hidden: true });
     fane.knap = h('button', { type: 'button', onclick: () => visFane(fane.id) }, ikon(fane.ikon), h('span', null, fane.navn));
     indhold.append(fane.side);
     bund.append(fane.knap);
     fane.modul.opret(fane.side);
   }
-  visFane('fryser');
+  saetNavigator(visFane);
+  visFane('hjem');
 
   document.getElementById('aabn-indstillinger').addEventListener('click', aabnIndstillinger);
 
-  // Farverne afhænger af dags dato, så tegn igen, når appen kommer frem.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) meld(); });
+  // Farver og hilsen afhænger af dato og tid, så tegn igen, når appen kommer frem.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    visTitel();
+    meld();
+  });
 
   // Bed browseren om ikke at rydde data, når der mangler plads.
   if (navigator.storage?.persist) {

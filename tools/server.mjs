@@ -18,6 +18,8 @@ const typer = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.wasm': 'application/wasm',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 // Genvejen på skrivebordet starter serveren med --stop-efter-min=15. Så lukker den

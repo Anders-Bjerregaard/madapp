@@ -1,24 +1,24 @@
-// Indstillinger: sikkerhedskopi, frysere og frysetider pr. type.
+// Indstillinger: frysere og køleskabe, frysetider pr. type og sikkerhedskopi.
 
 import * as db from './db.js';
 import {
   tilstand, indlaes, noterEksport, saetFrysetid,
-  tilfoejFryser, omdoebFryser, fjernFryser, antalIFryser,
+  tilfoejSted, omdoebSted, fjernSted, antalPaaSted,
 } from './tilstand.js';
 import { FRYSETYPER } from './data/frysetyper.js';
 import { maanederForType } from './frysetid.js';
 import { iDag, visDato } from './dato.js';
-import { h, aabnArk, bekraeft, toast, taeller } from './ui.js';
+import { h, ikon, aabnArk, bekraeft, toast, taeller } from './ui.js';
 
 export function aabnIndstillinger() {
   const kopi = h('section', { class: 'sektion' });
-  const frysere = h('section', { class: 'sektion' });
+  const steder = h('section', { class: 'sektion' });
   const tider = h('section', { class: 'sektion' });
 
   tegnKopi(kopi);
-  tegnFrysere(frysere);
+  tegnSteder(steder);
   tegnTider(tider);
-  aabnArk({ titel: 'Indstillinger', indhold: [kopi, frysere, tider] });
+  aabnArk({ titel: 'Indstillinger', indhold: [steder, tider, kopi], klasse: 'hoej' });
 }
 
 // --- Sikkerhedskopi ---
@@ -91,7 +91,7 @@ async function indlaesKopi(fil, bagefter) {
   const antal = (kopi.data.varer ?? []).length;
   const ja = await bekraeft({
     titel: 'Indlæs kopien?',
-    tekst: `Kopien er fra ${visDato(kopi.eksporteret.slice(0, 10))} og har ${antal} ${antal === 1 ? 'vare' : 'varer'} i fryseren. Den erstatter alt, der ligger i appen nu.`,
+    tekst: `Kopien er fra ${visDato(kopi.eksporteret.slice(0, 10))} og har ${antal} ${antal === 1 ? 'vare' : 'varer'}. Den erstatter alt, der ligger i appen nu.`,
     ja: 'Indlæs',
   });
   if (!ja) return;
@@ -105,47 +105,59 @@ async function indlaesKopi(fil, bagefter) {
   }
 }
 
-// --- Frysere ---
+// --- Steder: frysere og køleskabe ---
 
-function tegnFrysere(sektion) {
-  const igen = () => tegnFrysere(sektion);
-  const kanFjernes = tilstand.frysere.length > 1;
+const SLAGS = [
+  { id: 'fryser', navn: 'Fryser', ikon: 'snefnug' },
+  { id: 'koeleskab', navn: 'Køleskab', ikon: 'koeleskab' },
+];
 
-  const raekker = tilstand.frysere.map((fryser) => {
-    const antal = antalIFryser(fryser.id);
+function tegnSteder(sektion) {
+  const igen = () => tegnSteder(sektion);
+  const kanFjernes = tilstand.steder.length > 1;
+
+  const raekker = tilstand.steder.map((sted) => {
+    const antal = antalPaaSted(sted.id);
     const navn = h('input', {
-      type: 'text', value: fryser.navn, 'aria-label': 'Navn på fryser', autocomplete: 'off', enterkeyhint: 'done',
+      type: 'text', value: sted.navn, 'aria-label': 'Navn på sted', autocomplete: 'off', enterkeyhint: 'done',
       onchange: async () => {
         const nyt = navn.value.trim();
-        if (nyt) await omdoebFryser(fryser.id, nyt);
-        else navn.value = fryser.navn;
+        if (nyt) await omdoebSted(sted.id, nyt);
+        else navn.value = sted.navn;
       },
     });
-    return h('li', { class: 'fryserraekke' },
+    return h('li', { class: 'stedraekke' },
+      h('span', { class: `stedikon ${sted.slags}`, 'aria-hidden': 'true' }, ikon(sted.slags === 'koeleskab' ? 'koeleskab' : 'snefnug', 22)),
       navn,
       kanFjernes && h('button', {
         type: 'button', class: 'linkknap', disabled: antal > 0,
-        'aria-label': `Fjern ${fryser.navn}`,
-        onclick: async () => { await fjernFryser(fryser.id); igen(); },
+        'aria-label': `Fjern ${sted.navn}`,
+        onclick: async () => { await fjernSted(sted.id); igen(); },
       }, antal > 0 ? `${antal} ${antal === 1 ? 'vare' : 'varer'}` : 'Fjern'));
   });
 
-  const nyt = h('input', { type: 'text', placeholder: 'Fx kummefryser', 'aria-label': 'Navn på ny fryser', autocomplete: 'off', enterkeyhint: 'done' });
+  let nySlags = 'fryser';
+  const nyt = h('input', { type: 'text', placeholder: 'Fx kummefryser', 'aria-label': 'Navn på nyt sted', autocomplete: 'off', enterkeyhint: 'done' });
+  const slagsvalg = h('div', { class: 'valg', role: 'radiogroup', 'aria-label': 'Slags' },
+    SLAGS.map((s) => h('label', null,
+      h('input', { type: 'radio', name: 'ny-slags', value: s.id, checked: s.id === nySlags, onchange: () => { nySlags = s.id; } }),
+      h('span', { class: 'chip' }, s.navn))));
   const tilfoej = async (e) => {
     e.preventDefault();
     const navn = nyt.value.trim();
     if (!navn) { nyt.focus(); return; }
-    await tilfoejFryser(navn);
+    await tilfoejSted(navn, nySlags);
     igen();
   };
 
   sektion.replaceChildren(
-    h('h3', null, 'Frysere'),
-    h('p', { class: 'hjaelp' }, 'Har du flere frysere, kan du se, hvor hver vare ligger. En fryser kan fjernes, når den er tom.'),
-    h('ul', { class: 'fryserliste' }, raekker),
-    h('form', { class: 'fryserraekke', onsubmit: tilfoej },
-      nyt,
-      h('button', { type: 'submit', class: 'knap sekundaer lille' }, 'Tilføj')),
+    h('h3', null, 'Frysere og køleskabe'),
+    h('p', { class: 'hjaelp' }, 'Har du flere, kan du se, hvor hver vare ligger. Et sted kan fjernes, når det er tomt.'),
+    h('ul', { class: 'stedliste' }, raekker),
+    h('form', { class: 'nytsted', onsubmit: tilfoej },
+      h('span', { class: 'etiket' }, 'Tilføj et sted'),
+      slagsvalg,
+      h('div', { class: 'stedraekke' }, nyt, h('button', { type: 'submit', class: 'knap sekundaer lille' }, 'Tilføj'))),
   );
 }
 
