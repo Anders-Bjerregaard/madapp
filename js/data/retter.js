@@ -1,11 +1,13 @@
 // Idéer til aftensmad, som appen kan foreslå, før du har gemt dine egne retter.
 // Mængderne er et udgangspunkt til cirka 4 personer; ret dem, når retten er sat på en dag.
-// Krydderier, olie, salt og den slags er ikke med.
+// Krydderier, olie, salt og den slags er ikke med. Opskrifterne står i opskrifter.js.
 //
 // Idéerne står i grupper: [gruppens navn, [idéer]]
 // Hver idé: [navn, billede, ingredienser, ekstra søgeord]
 // En ingrediens: [navn, mængde, enhed] med enhederne fra enheder.js (stk, g, kg, l, portioner).
 // Ekstra søgeord er varer, retten også kan laves af (fx "dyrekølle" til vildtgryde).
+
+import { OPSKRIFTER } from './opskrifter.js';
 
 const GRUPPER = [
   ['Hakket kød', [
@@ -136,8 +138,15 @@ export const IDEER = GRUPPER.flatMap(([gruppe, liste]) => liste.map(([navn, ikon
   ikon,
   gruppe,
   ingredienser: ingredienser.map(([ingrediens, maengde, enhed]) => ({ navn: ingrediens, maengde, enhed })),
+  noter: OPSKRIFTER[navn] ?? '',
   soeg,
 })));
+
+// Appens opskrift til en ret, der hedder som en af idéerne. Ellers ''.
+export function opskriftFor(navn) {
+  const tekst = String(navn ?? '').trim().toLowerCase();
+  return IDEER.find((ide) => ide.navn.toLowerCase() === tekst)?.noter ?? '';
+}
 
 // Billedet til en ret: idéens eget billede, ellers gættet ud fra navnet.
 const BILLEDER = [

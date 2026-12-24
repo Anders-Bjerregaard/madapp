@@ -2,7 +2,7 @@
 // uden først at vælge en dag, med ingredienser og din egen opskrift.
 
 import { tilstand, gemRet, fjernRet } from './tilstand.js';
-import { IDEER, billedeFor, skalIngenIngredienser } from './data/retter.js';
+import { IDEER, billedeFor, skalIngenIngredienser, opskriftFor } from './data/retter.js';
 import { sammeNavn } from './navne.js';
 import { h, ikon, aabnArk, bekraeft, toast } from './ui.js';
 import { retFelter, retRaekke, vaelgDag } from './retark.js';
@@ -49,7 +49,7 @@ export function aabnEgneRetter(hentDage) {
       retter.length > 0 && viste.length === 0 && h('p', { class: 'hjaelp tom-egne' }, `Ingen af dine retter hedder noget med “${soeg.value.trim()}”.`),
       viste.length > 0 && h('ul', { class: 'kort retliste egneliste' },
         viste.map((ret) => h('li', null, retRaekke({ ...ret, ikon: billedeFor(ret.navn) },
-          [undertekst(ret), ret.noter && 'med opskrift'].filter(Boolean).join(' · '), () => aabn(ret))))),
+          [undertekst(ret), (ret.noter || opskriftFor(ret.navn)) && 'med opskrift'].filter(Boolean).join(' · '), () => aabn(ret))))),
     ].filter(Boolean));
   }
 
@@ -70,14 +70,14 @@ export function aabnEgenRet(ret, { hentDage, tilbage } = {}) {
   const felter = retFelter(udgangspunkt);
   const fejl = h('p', { class: 'fejl', role: 'alert', hidden: true });
 
-  // Hedder retten det samme som en af idéerne, kan dens ingredienser hentes som udgangspunkt.
+  // Hedder retten det samme som en af idéerne, kan dens ingredienser og opskrift hentes som udgangspunkt.
   const ideknap = h('button', { type: 'button', class: 'linkknap hent-ide', hidden: true });
   function visIde() {
     const ide = IDEER.find((kendt) => sammeNavn(kendt.navn, navn.value.trim()));
     ideknap.hidden = !ide || !felter.erTom();
     if (ideknap.hidden) return;
-    ideknap.textContent = `Start med ingredienserne fra idéen “${ide.navn}”`;
-    ideknap.onclick = () => { felter.saet(kopi(ide.ingredienser)); ideknap.hidden = true; };
+    ideknap.textContent = `Start med ingredienser og opskrift fra “${ide.navn}”`;
+    ideknap.onclick = () => { felter.saet(kopi(ide.ingredienser)); felter.saetOpskrift(ide.noter); ideknap.hidden = true; };
   }
 
   function laes() {

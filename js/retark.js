@@ -5,7 +5,7 @@ import {
   tilstand, saetPlan, rydPlan, huskRet, fjernRet, gemVare, fjernVare, slagsFor, stedFor, stedTekst, billedeAf,
   gemIndkoeb, fjernIndkoeb,
 } from './tilstand.js';
-import { IDEER, GRUPPENAVNE, billedeFor, skalIngenIngredienser } from './data/retter.js';
+import { IDEER, GRUPPENAVNE, billedeFor, skalIngenIngredienser, opskriftFor } from './data/retter.js';
 import { ENHEDER, visTal, laesTal, afrund, visMaengde } from './data/enheder.js';
 import { medStatus } from './holdbarhed.js';
 import { fordel } from './lager.js';
@@ -45,8 +45,8 @@ export function forslagNu(hoejst = 4, undtagen = []) {
 // Sætter en ret fra listen på en dag og husker den under "Dine retter".
 // "luk" lukker det ark, retten blev valgt i, før beskeden vises.
 export async function brugRet(dato, ret, luk = () => {}) {
-  await saetPlan(dato, { navn: ret.navn, ingredienser: kopi(ret.ingredienser), noter: ret.noter });
-  if (!ret.egen) await huskRet(ret.navn, ret.ingredienser);
+  await saetPlan(dato, { navn: ret.navn, ingredienser: kopi(ret.ingredienser), noter: ret.noter || opskriftFor(ret.navn) });
+  if (!ret.egen) await huskRet(ret.navn, ret.ingredienser, ret.noter);
   luk();
   toast(`${ret.navn} er sat på ${visUgedag(dato)}`);
 }
@@ -244,16 +244,21 @@ export function retFelter(ret) {
     id: 'ret-noter', rows: 5, autocapitalize: 'sentences', 'aria-label': 'Opskrift',
     placeholder: 'Fx: Brun kødet godt. Lad saucen simre en time. Server med rugbrød.',
   });
-  noter.value = ret.noter ?? '';
+  // Har retten ingen opskrift, men hedder den som en af appens retter, vises appens opskrift.
+  noter.value = ret.noter || opskriftFor(ret.navn);
 
   // Opskriften ligger gemt bag én knap, så den ikke fylder, før man vil se eller skrive den.
   const opskrift = h('div', { class: 'opskrift-indhold', id: 'ret-opskrift', hidden: true },
     noter,
-    h('p', { class: 'hjaelp' }, 'Din egen måde at lave retten på. Du behøver ikke skrive noget.'));
+    h('p', { class: 'hjaelp' }, 'Appens retter har en opskrift til cirka 4 personer. Ret den til, som du selv laver retten, eller skriv din egen.'));
   const opskriftTekst = h('span', { class: 'opskrift-tekst' });
   const opskriftKnap = h('button', {
     type: 'button', class: 'opskrift-knap', 'aria-expanded': 'false', 'aria-controls': 'ret-opskrift',
-    onclick: () => visOpskrift(opskrift.hidden),
+    onclick: () => {
+      visOpskrift(opskrift.hidden);
+      // Opskriften ligger nederst i arket, så rul den frem, når den åbnes.
+      if (!opskrift.hidden) opskriftKnap.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    },
   }, h('span', { 'aria-hidden': 'true' }, '📖'), opskriftTekst, ikon('pil', 20));
   // Feltet følger tekstens længde, så hele opskriften kan læses uden at rulle inde i feltet.
   const tilpasHoejde = () => { noter.style.height = 'auto'; noter.style.height = `${noter.scrollHeight + 2}px`; };
@@ -298,8 +303,14 @@ export function retFelter(ret) {
     if (ingredienser.length === 0) tilfoejRaekke();
   }
   const erTom = () => [...raekker.querySelectorAll('.ing-navn')].every((felt) => !felt.value.trim());
+  // Sætter en opskrift ind, hvis der ikke er skrevet noget i forvejen.
+  function saetOpskrift(tekst) {
+    if (noter.value.trim() || !tekst) return;
+    noter.value = tekst;
+    visOpskrift(!opskrift.hidden);
+  }
 
-  return { el, billedfelt, laes, saet, erTom, foersteIngrediens: () => raekker.querySelector('.ing-navn') };
+  return { el, billedfelt, laes, saet, saetOpskrift, erTom, foersteIngrediens: () => raekker.querySelector('.ing-navn') };
 }
 
 // --- Ret dagens ret: navn, ingredienser og noter ---
