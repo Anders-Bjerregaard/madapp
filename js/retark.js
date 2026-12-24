@@ -12,7 +12,7 @@ import { fordel } from './lager.js';
 import { sammeNavn } from './navne.js';
 import { medRettelser, brugteAfkrydsninger } from './indkoebslogik.js';
 import { findForslag, udenForslag } from './forslag.js';
-import { iDag, visUgedag, visKortDato } from './dato.js';
+import { iDag, visUgedag, visKortDato, dagIMaaned } from './dato.js';
 import { h, ikon, aabnArk, bekraeft, toast } from './ui.js';
 
 const stort = (tekst) => tekst.charAt(0).toUpperCase() + tekst.slice(1);
@@ -44,7 +44,7 @@ export function forslagNu(hoejst = 4, undtagen = []) {
 // Sætter en ret fra listen på en dag og husker den under "Dine retter".
 // "luk" lukker det ark, retten blev valgt i, før beskeden vises.
 export async function brugRet(dato, ret, luk = () => {}) {
-  await saetPlan(dato, { navn: ret.navn, ingredienser: kopi(ret.ingredienser) });
+  await saetPlan(dato, { navn: ret.navn, ingredienser: kopi(ret.ingredienser), noter: ret.noter });
   if (!ret.egen) await huskRet(ret.navn, ret.ingredienser);
   luk();
   toast(`${ret.navn} er sat på ${visUgedag(dato)}`);
@@ -167,17 +167,11 @@ export function aabnRetvalg(dato) {
   tegn();
 }
 
-// --- Ret dagens ret: navn og ingredienser ---
+// --- Felterne til en ret: ingredienser og "sådan laver jeg den" ---
+// Bruges både til dagens ret og til "Dine retter".
 
-export function aabnRetark(dato, { nyRet = false } = {}) {
-  const dag = tilstand.plan[dato];
-  if (!dag) return;
-
-  const navn = h('input', {
-    type: 'text', id: 'ret-navn', value: dag.navn, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done',
-  });
+export function retFelter(ret) {
   const raekker = h('div', { class: 'ingredienser' });
-  const fejl = h('p', { class: 'fejl', role: 'alert', hidden: true });
 
   function tilfoejRaekke(ingrediens = { navn: '', maengde: 1, enhed: 'stk' }) {
     const raekke = h('div', { class: 'ingrediens' },
@@ -195,14 +189,29 @@ export function aabnRetark(dato, { nyRet = false } = {}) {
     raekker.append(raekke);
     return raekke;
   }
-  dag.ingredienser.forEach((ingrediens) => tilfoejRaekke(ingrediens));
-  if (dag.ingredienser.length === 0) tilfoejRaekke();
+  ret.ingredienser.forEach((ingrediens) => tilfoejRaekke(ingrediens));
+  if (ret.ingredienser.length === 0) tilfoejRaekke();
 
-  // Læser felterne. Giver null og viser en forklaring, hvis noget mangler.
-  function laes() {
-    const visFejl = (felt, tekst) => { fejl.textContent = tekst; fejl.hidden = false; felt.focus(); return null; };
-    const rettensNavn = navn.value.trim();
-    if (!rettensNavn) return visFejl(navn, 'Skriv, hvad retten hedder.');
+  const noter = h('textarea', {
+    id: 'ret-noter', rows: 5, autocapitalize: 'sentences',
+    placeholder: 'Fx: Brun kødet godt. Lad saucen simre en time. Server med rugbrød.',
+  });
+  noter.value = ret.noter ?? '';
+
+  const el = [
+    h('div', { class: 'felt' },
+      h('span', { class: 'etiket' }, 'Ingredienser'),
+      raekker,
+      h('button', { type: 'button', class: 'linkknap', onclick: () => tilfoejRaekke().querySelector('.ing-navn').focus() }, '+ Tilføj ingrediens'),
+      h('p', { class: 'hjaelp' }, 'Skriv det, retten skal bruge. Så kan appen se, hvad du har, og hvad der skal købes.')),
+    h('div', { class: 'felt' },
+      h('label', { for: 'ret-noter' }, 'Sådan laver du den'),
+      noter,
+      h('p', { class: 'hjaelp' }, 'Din egen måde at lave retten på. Du behøver ikke skrive noget.')),
+  ];
+
+  // Giver { ingredienser, noter } eller null, hvis en mængde mangler (visFejl fortæller hvorfor).
+  function laes(visFejl) {
     const ingredienser = [];
     for (const raekke of raekker.children) {
       const ingNavn = raekke.querySelector('.ing-navn');
@@ -212,15 +221,48 @@ export function aabnRetark(dato, { nyRet = false } = {}) {
       if (Number.isNaN(maengde) || maengde <= 0) return visFejl(ingMaengde, `Skriv en mængde over 0 for ${ingNavn.value.trim()}.`);
       ingredienser.push({ navn: ingNavn.value.trim(), maengde: afrund(maengde), enhed: raekke.querySelector('.ing-enhed').value });
     }
+    return { ingredienser, noter: noter.value.trim() };
+  }
+
+  // Skifter ingredienserne ud, fx med dem fra en idé.
+  function saet(ingredienser) {
+    raekker.replaceChildren();
+    ingredienser.forEach((ingrediens) => tilfoejRaekke(ingrediens));
+    if (ingredienser.length === 0) tilfoejRaekke();
+  }
+  const erTom = () => [...raekker.querySelectorAll('.ing-navn')].every((felt) => !felt.value.trim());
+
+  return { el, laes, saet, erTom, foersteIngrediens: () => raekker.querySelector('.ing-navn') };
+}
+
+// --- Ret dagens ret: navn, ingredienser og noter ---
+
+export function aabnRetark(dato, { nyRet = false } = {}) {
+  const dag = tilstand.plan[dato];
+  if (!dag) return;
+
+  const navn = h('input', {
+    type: 'text', id: 'ret-navn', value: dag.navn, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done',
+  });
+  const felter = retFelter(dag);
+  const fejl = h('p', { class: 'fejl', role: 'alert', hidden: true });
+
+  // Læser felterne. Giver null og viser en forklaring, hvis noget mangler.
+  function laes() {
+    const visFejl = (felt, tekst) => { fejl.textContent = tekst; fejl.hidden = false; felt.focus(); return null; };
+    const rettensNavn = navn.value.trim();
+    if (!rettensNavn) return visFejl(navn, 'Skriv, hvad retten hedder.');
+    const resten = felter.laes(visFejl);
+    if (!resten) return null;
     fejl.hidden = true;
-    return { navn: rettensNavn, ingredienser };
+    return { navn: rettensNavn, ...resten };
   }
 
   async function gem() {
     const ret = laes();
     if (!ret) return null;
     const gemt = await saetPlan(dato, { ...ret, lavet: dag.lavet });
-    await huskRet(ret.navn, ret.ingredienser);
+    await huskRet(ret.navn, ret.ingredienser, ret.noter);
     return gemt;
   }
 
@@ -230,14 +272,11 @@ export function aabnRetark(dato, { nyRet = false } = {}) {
     toast('Retten er gemt');
   };
 
-  const formular = h('form', { class: 'formular', onsubmit: (e) => { e.preventDefault(); gemOgLuk(); } },
+  // En fejlbesked forsvinder, så snart der rettes i felterne.
+  const formular = h('form', { class: 'formular', oninput: () => { fejl.hidden = true; }, onsubmit: (e) => { e.preventDefault(); gemOgLuk(); } },
     fejl,
     h('div', { class: 'felt' }, h('label', { for: 'ret-navn' }, 'Ret'), navn),
-    h('div', { class: 'felt' },
-      h('span', { class: 'etiket' }, 'Ingredienser'),
-      raekker,
-      h('button', { type: 'button', class: 'linkknap', onclick: () => tilfoejRaekke().querySelector('.ing-navn').focus() }, '+ Tilføj ingrediens'),
-      h('p', { class: 'hjaelp' }, 'Skriv det, retten skal bruge. Så kan appen se, hvad du har, og hvad der skal købes.')),
+    felter.el,
     h('div', { class: 'knapper' },
       h('button', { type: 'submit', class: 'knap' }, 'Gem'),
       dag.lavet
@@ -259,7 +298,32 @@ export function aabnRetark(dato, { nyRet = false } = {}) {
       }, 'Fjern fra dagen')));
 
   const ark = aabnArk({ titel: dagTitel(dato), indhold: formular, handling: { tekst: 'Gem', klik: gemOgLuk }, klasse: 'hoej' });
-  if (nyRet) raekker.querySelector('.ing-navn')?.focus();
+  if (nyRet) felter.foersteIngrediens()?.focus();
+}
+
+// Spørger, hvilken dag i den viste uge en ret skal sættes på.
+export function vaelgDag(ret, dage) {
+  const kommende = dage.filter((dato) => dato >= iDag());
+  const valgbare = kommende.length > 0 ? kommende : dage;
+  const ark = aabnArk({
+    titel: ret.navn,
+    indhold: [
+      h('p', { class: 'ark-tekst' }, 'Hvilken dag?'),
+      h('ul', { class: 'kort retliste' }, valgbare.map((dato) => {
+        const optaget = tilstand.plan[dato];
+        return h('li', null, h('button', {
+          type: 'button', class: 'ret-raekke',
+          onclick: () => brugRet(dato, ret, () => ark.luk()),
+        },
+          h('span', { class: 'dag-dato', 'aria-hidden': 'true' },
+            h('span', { class: 'dag-navn' }, visUgedag(dato).slice(0, 3)),
+            h('span', { class: 'dag-tal' }, String(dagIMaaned(dato)))),
+          h('span', { class: 'vare-tekst' },
+            h('span', { class: 'vare-navn' }, `${visUgedag(dato).charAt(0).toUpperCase()}${visUgedag(dato).slice(1)}`),
+            h('span', { class: 'vare-detalje' }, optaget ? `Erstatter ${optaget.navn}` : 'Ledig'))));
+      })),
+    ],
+  });
 }
 
 export async function fjernFraDag(dato) {

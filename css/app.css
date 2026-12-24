@@ -52,7 +52,7 @@ h1, h2, h3, p, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 [hidden] { display: none !important; }
 
-button, input, select {
+button, input, select, textarea {
   font: inherit;
   color: inherit;
 }
@@ -757,7 +757,20 @@ input[type="date"] {
   line-height: 50px;
   text-align: left;
 }
-input::placeholder { color: #8A8B82; }
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 132px;
+  padding: 12px 14px;
+  border: 1px solid var(--linje);
+  border-radius: 14px;
+  background-color: var(--flade);
+  line-height: 1.45;
+  resize: vertical;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input::placeholder, textarea::placeholder { color: #8A8B82; }
 select {
   padding-right: 40px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235F6058' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -1006,7 +1019,11 @@ select {
   margin-bottom: 18px;
   color: var(--accent-moerk);
 }
-.nyret .vare-ikon { background: var(--accent-flade); }
+.nyret .vare-ikon,
+.ny-egen .vare-ikon { background: var(--accent-flade); }
+.ny-egen { color: var(--accent-moerk); }
+.tom-egne { margin: 0 4px 18px; }
+.hent-ide { min-height: 36px; font-size: 15px; }
 .retsoeg { margin-bottom: 18px; }
 .retafsnit { margin-bottom: 20px; }
 .retafsnit h3 {

@@ -12,7 +12,7 @@ import { iDag } from './dato.js';
 export const tilstand = {
   varer: [],
   steder: [],          // frysere og køleskabe: { id, navn, slags: 'fryser' | 'koeleskab' }
-  retter: [],          // gemte retter: { id, navn, ingredienser: [{ navn, maengde, enhed }] }
+  retter: [],          // gemte retter: { id, navn, ingredienser: [{ navn, maengde, enhed }], noter }
   plan: {},            // madplanen, én ret pr. dato: { '2026-12-23': { id, navn, ingredienser, lavet } }
   forslagTil: true,    // skal appen foreslå retter?
   indkoeb: [],         // indkøbslistens gemte poster: egne varer og afkrydsninger (se indkoebslogik.js)
@@ -196,12 +196,13 @@ export async function fjernSted(id) {
 
 // --- Madplan og retter ---
 
-// Sætter en ret på en dag (én ret pr. dag). ret: { navn, ingredienser, lavet? }
+// Sætter en ret på en dag (én ret pr. dag). ret: { navn, ingredienser, noter?, lavet? }
 export async function saetPlan(dato, ret) {
   const dag = await gemDelt('plan', {
     id: dato,
     navn: ret.navn,
     ingredienser: ret.ingredienser.map(({ navn, maengde, enhed }) => ({ navn, maengde, enhed })),
+    noter: (ret.noter ?? '').trim(),
     lavet: Boolean(ret.lavet),
   });
   tilstand.plan = { ...tilstand.plan, [dato]: dag };
@@ -221,13 +222,21 @@ export async function rydPlan(dato) {
 }
 
 // Gemmer en ret under "Dine retter", så den kan vælges igen. Findes navnet allerede,
-// får retten de nye ingredienser.
-export async function huskRet(navn, ingredienser) {
+// får retten de nye ingredienser. Noterne ("sådan laver jeg den") bliver stående,
+// medmindre der følger nye med.
+export async function huskRet(navn, ingredienser, noter) {
   const kendt = tilstand.retter.find((ret) => sammeNavn(ret.navn, navn));
+  return gemRet({ id: kendt?.id, navn: kendt?.navn ?? navn, ingredienser, noter: noter ?? kendt?.noter });
+}
+
+// Gemmer en af dine egne retter. Med id rettes den ret (også navnet); uden id oprettes en ny.
+export async function gemRet({ id, navn, ingredienser, noter }) {
+  const kendt = tilstand.retter.find((ret) => ret.id === id);
   const ret = await gemDelt('retter', {
     ...(kendt ?? { id: nytId(), oprettet: Date.now() }),
-    navn: kendt?.navn ?? navn.trim(),
+    navn: navn.trim(),
     ingredienser: ingredienser.map((i) => ({ navn: i.navn, maengde: i.maengde, enhed: i.enhed })),
+    noter: (noter ?? '').trim(),
   });
   tilstand.retter = [...tilstand.retter.filter((r) => r.id !== ret.id), ret]
     .sort((a, b) => a.navn.localeCompare(b.navn, 'da'));

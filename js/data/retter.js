@@ -145,7 +145,7 @@ const BILLEDER = [
   [['suppe'], '🥣'], [['karry', 'curry', 'gryde', 'gullasch'], '🍲'], [['kylling', 'høns'], '🍗'], [['fisk', 'laks', 'torsk', 'rødspætte', 'sild'], '🐟'],
   [['vildsvin'], '🐗'], [['dyr', 'vildt', 'hjort'], '🦌'], [['fasan', 'gås'], '🦆'], [['bøf', 'steg', 'kotelet', 'mørbrad'], '🥩'], [['flæsk', 'bacon'], '🥓'],
   [['æg', 'omelet'], '🍳'], [['pandekage'], '🥞'], [['grød'], '🥣'], [['salat'], '🥗'], [['pølse', 'hotdog'], '🌭'], [['rugbrød', 'smørrebrød', 'madder', 'toast'], '🥪'],
-  [['frikadelle', 'kartof'], '🥔'], [['wok', 'nudler', 'ris'], '🥡'],
+  [['frikadelle', 'kødbolle'], '🧆'], [['kartof'], '🥔'], [['wok', 'nudler', 'ris'], '🥡'],
 ];
 // "and" skal stå som sit eget ord eller først i et ord (andesteg), ikke inde i fx "sandwich".
 const ANDEORD = /(^|[^a-zæøå])(and|ænder|ande(steg|bryst|lår|suppe|confit|ragout|burger)[a-zæøå]*)($|[^a-zæøå])/;

@@ -6,9 +6,10 @@ import { daekningPrDag, opsummer } from './planlogik.js';
 import { medRettelser } from './indkoebslogik.js';
 import { billedeFor, skalIngenIngredienser } from './data/retter.js';
 import { iDag, plusDage, mandagFor, ugenummer, visUgedag, visKortDato, dagIMaaned } from './dato.js';
-import { h, ikon, aabnArk, forsvind } from './ui.js';
+import { h, ikon, forsvind } from './ui.js';
 import { goerSwipebar } from './swipe.js';
-import { aabnRetvalg, aabnRetark, markerLavet, fjernFraDag, forslagNu, brugRet, retRaekke } from './retark.js';
+import { aabnRetvalg, aabnRetark, markerLavet, fjernFraDag, forslagNu, retRaekke, vaelgDag } from './retark.js';
+import { aabnEgneRetter, aabnEgenRet } from './egneretter.js';
 
 let dele;
 let mandag = mandagFor(iDag());   // den uge, der vises
@@ -17,9 +18,10 @@ export function opret(beholder) {
   dele = {
     uge: h('div', { class: 'ugevalg' }),
     dage: h('ul', { class: 'dagliste' }),
-    forslag: h('section', { class: 'blok' }),
+    forslag: h('section', { class: 'blok forslagsblok' }),
+    egne: h('section', { class: 'blok egneblok' }),
   };
-  beholder.append(dele.uge, dele.dage, dele.forslag);
+  beholder.append(dele.uge, dele.dage, dele.forslag, dele.egne);
   lyt(opdater);
   opdater();
 }
@@ -42,6 +44,7 @@ export function opdater() {
   const daekning = daekningPrDag(tilstand.plan, varer, iDag(), dage[6], medRettelser(tilstand.rettelser));
   dele.dage.replaceChildren(...dage.map((dato) => tegnDag(dato, daekning.get(dato))));
   tegnForslag(dage);
+  tegnEgne();
 }
 
 function tegnUge(dage) {
@@ -111,6 +114,21 @@ function tegnStatus(dato, dag, linjer) {
   return h('span', { class: 'dag-status' }, tjek ? `${tekst}. ${tjek}` : tekst);
 }
 
+// --- Dine retter: dem, du selv har skrevet ind (se js/egneretter.js) ---
+
+function tegnEgne() {
+  const antal = tilstand.retter.length;
+  const raekke = (billede, navn, detalje, vedTryk, klasse = '') => h('li', null,
+    h('button', { type: 'button', class: `ret-raekke ${klasse}`.trim(), onclick: vedTryk },
+      h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, billede),
+      h('span', { class: 'vare-tekst' }, h('span', { class: 'vare-navn' }, navn), h('span', { class: 'vare-detalje' }, detalje))));
+  dele.egne.replaceChildren(
+    h('h2', { class: 'blok-titel' }, 'Dine retter'),
+    h('ul', { class: 'kort retliste' },
+      raekke(ikon('plus', 24), 'Ny ret', 'Skriv en ret, du selv laver på din måde', () => aabnEgenRet(null, { hentDage: ugensDage }), 'ny-egen'),
+      raekke('📖', 'Se og ret dine retter', antal === 0 ? 'Ingen endnu' : (antal === 1 ? '1 ret' : `${antal} retter`), () => aabnEgneRetter(ugensDage), 'se-egne')));
+}
+
 // --- Forslag (en adskilt del; se js/forslag.js) ---
 
 function tegnForslag(dage) {
@@ -127,29 +145,4 @@ function tegnForslag(dage) {
     inspiration.length > 0 && h('p', { class: 'hjaelp inspiration' },
       `Bør ${forslag.length > 0 ? 'også ' : ''}bruges snart: ${inspiration.map((vare) => vare.navn).slice(0, 5).join(', ')}.`),
   ].filter(Boolean));
-}
-
-// Spørger, hvilken dag i den viste uge et forslag skal sættes på.
-function vaelgDag(ret, dage) {
-  const kommende = dage.filter((dato) => dato >= iDag());
-  const valgbare = kommende.length > 0 ? kommende : dage;
-  const ark = aabnArk({
-    titel: ret.navn,
-    indhold: [
-      h('p', { class: 'ark-tekst' }, 'Hvilken dag?'),
-      h('ul', { class: 'kort retliste' }, valgbare.map((dato) => {
-        const optaget = tilstand.plan[dato];
-        return h('li', null, h('button', {
-          type: 'button', class: 'ret-raekke',
-          onclick: () => brugRet(dato, ret, () => ark.luk()),
-        },
-          h('span', { class: 'dag-dato', 'aria-hidden': 'true' },
-            h('span', { class: 'dag-navn' }, visUgedag(dato).slice(0, 3)),
-            h('span', { class: 'dag-tal' }, String(dagIMaaned(dato)))),
-          h('span', { class: 'vare-tekst' },
-            h('span', { class: 'vare-navn' }, `${visUgedag(dato).charAt(0).toUpperCase()}${visUgedag(dato).slice(1)}`),
-            h('span', { class: 'vare-detalje' }, optaget ? `Erstatter ${optaget.navn}` : 'Ledig'))));
-      })),
-    ],
-  });
 }
