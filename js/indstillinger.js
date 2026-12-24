@@ -11,6 +11,7 @@ import { iDag, visDato } from './dato.js';
 import { h, ikon, aabnArk, bekraeft, toast, taeller } from './ui.js';
 import { deling, lytDeling, antalUsendte, opretHusstand, tilslutHusstand, forladHusstand } from './synk.js';
 import { visKode } from './synklogik.js';
+import { aabnVejledning } from './vejledning.js';
 
 export function aabnIndstillinger() {
   const delt = h('section', { class: 'sektion' });
@@ -24,7 +25,14 @@ export function aabnIndstillinger() {
   tegnKopi(kopi);
   tegnSteder(steder);
   tegnTider(tider);
-  const sektioner = deling.mulig ? [delt, steder, plan, tider, kopi] : [steder, plan, tider, kopi];
+  const hjaelp = h('section', { class: 'sektion' },
+    h('h3', null, 'Hjælp'),
+    h('p', { class: 'hjaelp' }, 'En kort gennemgang af, hvad appen kan, og hvor du gør det.'),
+    h('button', {
+      type: 'button', class: 'knap sekundaer',
+      onclick: async () => { ark.luk(); await ark.lukket; aabnVejledning(); },
+    }, 'Sådan virker appen'));
+  const sektioner = deling.mulig ? [delt, steder, plan, tider, kopi, hjaelp] : [steder, plan, tider, kopi, hjaelp];
   const ark = aabnArk({ titel: 'Indstillinger', indhold: sektioner, klasse: 'hoej' });
 
   // Hold øje med delingen, så længe arket er åbent.

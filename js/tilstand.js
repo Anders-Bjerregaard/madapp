@@ -12,9 +12,10 @@ import { iDag } from './dato.js';
 export const tilstand = {
   varer: [],
   steder: [],          // frysere og køleskabe: { id, navn, slags: 'fryser' | 'koeleskab' }
-  retter: [],          // gemte retter: { id, navn, ingredienser: [{ navn, maengde, enhed }], noter }
+  retter: [],          // gemte retter: { id, navn, ingredienser: [{ navn, maengde, enhed }], noter, billede }
   plan: {},            // madplanen, én ret pr. dato: { '2026-12-23': { id, navn, ingredienser, lavet } }
   forslagTil: true,    // skal appen foreslå retter?
+  guide: { indkoebSet: false },   // hvor langt man er i vejledningen (gælder kun denne enhed)
   indkoeb: [],         // indkøbslistens gemte poster: egne varer og afkrydsninger (se indkoebslogik.js)
   rettelser: [],       // dine rettelser af, hvad der er samme vare: [{ ingrediens, vare, ens }]
   frysetider: {},      // brugerens rettelser pr. type: { hjortevildt: 12 }
@@ -98,6 +99,7 @@ export async function indlaes() {
   tilstand.retter = alleRetter.filter(findes).sort((a, b) => a.navn.localeCompare(b.navn, 'da'));
   tilstand.plan = Object.fromEntries(helePlanen.filter(findes).map((dag) => [dag.id, dag]));
   tilstand.forslagTil = gemt.forslagTil ?? true;
+  tilstand.guide = { indkoebSet: false, ...gemt.guide };
   tilstand.rettelser = gemt.rettelser ?? [];
   // Afkrydsninger fra en indkøbstur for flere dage siden ryddes væk.
   const indkoeb = alleIndkoeb.filter(findes);
@@ -224,19 +226,28 @@ export async function rydPlan(dato) {
 // Gemmer en ret under "Dine retter", så den kan vælges igen. Findes navnet allerede,
 // får retten de nye ingredienser. Noterne ("sådan laver jeg den") bliver stående,
 // medmindre der følger nye med.
-export async function huskRet(navn, ingredienser, noter) {
+export async function huskRet(navn, ingredienser, noter, billede) {
   const kendt = tilstand.retter.find((ret) => sammeNavn(ret.navn, navn));
-  return gemRet({ id: kendt?.id, navn: kendt?.navn ?? navn, ingredienser, noter: noter ?? kendt?.noter });
+  return gemRet({
+    id: kendt?.id, navn: kendt?.navn ?? navn, ingredienser,
+    noter: noter ?? kendt?.noter, billede: billede ?? kendt?.billede,
+  });
+}
+
+// Dit eget billede af en ret (som tekst, se js/billede.js), eller '' hvis der ikke er noget.
+export function billedeAf(navn) {
+  return tilstand.retter.find((ret) => sammeNavn(ret.navn, navn))?.billede || '';
 }
 
 // Gemmer en af dine egne retter. Med id rettes den ret (også navnet); uden id oprettes en ny.
-export async function gemRet({ id, navn, ingredienser, noter }) {
+export async function gemRet({ id, navn, ingredienser, noter, billede }) {
   const kendt = tilstand.retter.find((ret) => ret.id === id);
   const ret = await gemDelt('retter', {
     ...(kendt ?? { id: nytId(), oprettet: Date.now() }),
     navn: navn.trim(),
     ingredienser: ingredienser.map((i) => ({ navn: i.navn, maengde: i.maengde, enhed: i.enhed })),
     noter: (noter ?? '').trim(),
+    billede: billede ?? '',
   });
   tilstand.retter = [...tilstand.retter.filter((r) => r.id !== ret.id), ret]
     .sort((a, b) => a.navn.localeCompare(b.navn, 'da'));
@@ -248,6 +259,13 @@ export async function fjernRet(id) {
   await sletDelt('retter', id);
   tilstand.retter = tilstand.retter.filter((ret) => ret.id !== id);
   meld();
+}
+
+// Vejledningen: { indkoebSet: true } husker, at indkøbslisten er set.
+export async function saetGuide(aendring) {
+  tilstand.guide = { ...tilstand.guide, ...aendring };
+  meld();   // skærmen først, så knappen virker med det samme
+  await gemIndstilling('guide', tilstand.guide);
 }
 
 export async function saetForslagTil(til) {

@@ -3,7 +3,7 @@
 
 import {
   tilstand, lyt, nytId, slagsFor, stedFor, stedTekst, gemVare, fjernVare,
-  gemIndkoeb, fjernIndkoeb, saetRettelse, fjernRettelse,
+  gemIndkoeb, fjernIndkoeb, saetRettelse, fjernRettelse, saetGuide,
 } from './tilstand.js';
 import { medStatus } from './holdbarhed.js';
 import { ugensVarer, lavListe } from './indkoebslogik.js';
@@ -54,6 +54,11 @@ function beregn() {
   const varer = medStatus(tilstand.varer, slagsFor, iDag(), tilstand.frysetider).map(({ vare }) => vare);
   const uge = ugensVarer({ plan: tilstand.plan, varer, iDag: iDag(), fra, til, rettelser: tilstand.rettelser });
   return lavListe({ uge, poster: tilstand.indkoeb, til });
+}
+
+// Kaldes, når fanen vælges.
+export function vis() {
+  if (!tilstand.guide.indkoebSet && Object.keys(tilstand.plan).length > 0) saetGuide({ indkoebSet: true });
 }
 
 export function opdater() {

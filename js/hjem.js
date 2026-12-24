@@ -11,7 +11,8 @@ import { aabnVareark } from './vareark.js';
 import { skrivVare, scanVare } from './tilfoej.js';
 import { aabnIndstillinger } from './indstillinger.js';
 import { deling } from './synk.js';
-import { billedeFor } from './data/retter.js';
+import { retIkon } from './retark.js';
+import { aabnVejledning } from './vejledning.js';
 
 const VIS_HOEJST = 4;   // så mange "brug snart"-varer vises på forsiden
 let dele;
@@ -21,8 +22,10 @@ export function opret(beholder) {
     aften: h('section', { class: 'blok aftenblok' }),
     snart: h('section', { class: 'blok' }),
     steder: h('section', { class: 'blok' }),
+    bund: h('div', { class: 'hjem-bund' }),
   };
   beholder.append(
+    h('h2', { class: 'hjem-etiket' }, 'Læg en vare i fryser eller køleskab'),
     h('div', { class: 'genveje' },
       h('button', { type: 'button', class: 'genvej vigtig', onclick: () => scanVare() },
         ikon('scan', 34), h('span', null, 'Scan vare')),
@@ -31,6 +34,7 @@ export function opret(beholder) {
     dele.aften,
     dele.snart,
     dele.steder,
+    dele.bund,
   );
   lyt(opdater);
   opdater();
@@ -52,6 +56,16 @@ export function opdater() {
   tegnAften();
   tegnSnart(varer.filter(({ status }) => boerBrugesSnart(status)));
   tegnSteder(varer);
+  tegnBund();
+}
+
+// Nederst: vejledningen, for dem der vil have den, og tilslutning til en husstand.
+function tegnBund() {
+  dele.bund.replaceChildren(...[
+    h('button', { type: 'button', class: 'linkknap vis-vejledning', onclick: aabnVejledning }, 'Sådan virker appen'),
+    deling.mulig && !deling.kode && h('button', { type: 'button', class: 'linkknap tilslut', onclick: aabnIndstillinger },
+      'Har I appen på en anden enhed? Tilslut med kode'),
+  ].filter(Boolean));
 }
 
 // Dagens ret fra madplanen. Et tryk fører til Madplan.
@@ -61,7 +75,7 @@ function tegnAften() {
   if (dag) haandtag = dag.lavet ? 'Lavet' : '';
   dele.aften.replaceChildren(
     h('button', { type: 'button', class: 'kort aften', onclick: () => gaaTil('madplan', { dato: iDag() }) },
-      h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, dag ? billedeFor(dag.navn) : '🍽️'),
+      dag ? retIkon(dag.navn) : h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, '🍽️'),
       h('span', { class: 'vare-tekst' },
         h('span', { class: 'vare-detalje' }, 'Aftensmad i dag'),
         h('span', { class: 'vare-navn' }, dag ? dag.navn : 'Ikke valgt endnu')),
@@ -69,14 +83,23 @@ function tegnAften() {
     tegnIndkoeb());
 }
 
-// Hvor meget der står på indkøbslisten for resten af ugen. Vises kun, når der er noget.
+// Hvor meget der står på indkøbslisten for resten af ugen.
 function tegnIndkoeb() {
   const til = plusDage(mandagFor(iDag()), 6);
   const varer = medStatus(tilstand.varer, slagsFor, iDag(), tilstand.frysetider).map(({ vare }) => vare);
   const uge = ugensVarer({ plan: tilstand.plan, varer, iDag: iDag(), fra: iDag(), til, rettelser: tilstand.rettelser });
   const liste = lavListe({ uge, poster: tilstand.indkoeb, til });
   const antal = liste.skalKoebes.length + liste.egne.length;
-  if (antal === 0) return null;
+  if (antal === 0) {
+    const planlagt = Object.keys(tilstand.plan).some((dato) => dato >= iDag() && dato <= til && !tilstand.plan[dato].lavet);
+    return h('button', { type: 'button', class: 'kort aften', onclick: () => gaaTil('indkoeb') },
+      h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, '🛒'),
+      h('span', { class: 'vare-tekst' },
+        h('span', { class: 'vare-detalje' }, 'Indkøb'),
+        h('span', { class: 'vare-navn' }, 'Intet på listen'),
+        h('span', { class: 'vare-detalje' }, planlagt ? 'Du har det, ugens retter skal bruge' : 'Listen laves ud fra madplanen')),
+      h('span', { class: 'aften-haandtag' }, 'Åbn'));
+  }
   const stort = (tekst) => tekst.charAt(0).toUpperCase() + tekst.slice(1);
   const navne = [...liste.skalKoebes.map((vare) => stort(vare.navn)), ...liste.egne.map((post) => post.navn)];
   return h('button', { type: 'button', class: 'kort aften', onclick: () => gaaTil('indkoeb') },
@@ -88,14 +111,10 @@ function tegnIndkoeb() {
 }
 
 function tegnSnart(haster) {
+  // Uden varer er der ikke noget at holde øje med endnu.
+  dele.snart.hidden = tilstand.varer.length === 0;
   if (tilstand.varer.length === 0) {
-    dele.snart.replaceChildren(
-      h('div', { class: 'kort velkommen' },
-        h('div', { class: 'velkommen-ikon', 'aria-hidden': 'true' }, '🧊'),
-        h('h2', null, 'Velkommen'),
-        h('p', null, 'Start med at lægge det ind, du har i fryseren og køleskabet. Scan stregkoden, eller skriv varen selv.'),
-        deling.mulig && !deling.kode && h('button', { type: 'button', class: 'linkknap', onclick: aabnIndstillinger },
-          'Har I appen på en anden enhed? Tilslut med kode')));
+    dele.snart.replaceChildren();
     return;
   }
   if (haster.length === 0) {

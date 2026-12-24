@@ -362,16 +362,85 @@ main {
   border-radius: 50%;
   background: var(--accent-flade);
 }
-.kort.velkommen {
-  padding: 24px 20px;
+/* Forsidens overskrift over genvejene, og linkene nederst */
+.hjem-etiket {
+  margin: 6px 4px 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--daempet);
+}
+.hjem-bund {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 22px;
+}
+.hjem-bund .linkknap {
+  font-size: 15px;
   text-align: center;
 }
-.velkommen-ikon { font-size: 44px; }
-.velkommen h2 {
-  margin: 4px 0 6px;
-  font-size: 22px;
+
+/* Vejledningen "Sådan virker appen" */
+.guide-trin {
+  margin: 0;
+  padding: 4px 16px;
+  list-style: none;
 }
-.velkommen p { color: var(--daempet); }
+.guide-trin li {
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+}
+.guide-trin li + li { border-top: 1px solid var(--linje); }
+.guide-nr {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+.guide-trin .faerdig .guide-nr {
+  background: var(--accent-flade);
+  color: var(--accent-moerk);
+}
+.guide-tekst {
+  flex: 1;
+  min-width: 0;
+}
+.guide-tekst h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 34px;
+}
+.guide-tekst p {
+  margin-top: 2px;
+  color: var(--daempet);
+}
+.guide-knapper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 2px;
+}
+.guide-knapper .knap {
+  flex: 1 1 120px;
+  width: auto;
+  min-height: 48px;
+  padding: 0 14px;
+}
+.guide-efter { margin: 16px 4px 0; }
+.kun-oplaest {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 .snartliste { overflow: hidden; }
 .snartliste li + li { border-top: 1px solid var(--linje); }
@@ -1023,6 +1092,67 @@ select {
 .ny-egen .vare-ikon { background: var(--accent-flade); }
 .ny-egen { color: var(--accent-moerk); }
 .tom-egne { margin: 0 4px 18px; }
+
+/* Dit eget billede af en ret */
+.vare-ikon.foto { overflow: hidden; }
+.vare-ikon.foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.billedfelt { position: relative; }
+.retbillede {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 320px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--felt);
+}
+.retbillede img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tilfoej-billede {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px dashed var(--accent-lys);
+  border-radius: 16px;
+  color: var(--accent-moerk);
+  font-weight: 600;
+  cursor: pointer;
+}
+.tilfoej-billede:active { background: var(--felt); }
+.billedvalg {
+  display: flex;
+  gap: 22px;
+}
+.billedvalg .linkknap {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.skjult-fil {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.billedfelt:has(.skjult-fil:focus-visible) .tilfoej-billede,
+.billedfelt:has(.skjult-fil:focus-visible) .billedvalg label {
+  outline: 3px solid var(--accent-lys);
+  outline-offset: 2px;
+}
 .hent-ide { min-height: 36px; font-size: 15px; }
 .retsoeg { margin-bottom: 18px; }
 .retafsnit { margin-bottom: 20px; }
@@ -1327,10 +1457,6 @@ select {
   border-radius: 12px;
   background: var(--over-bg);
   color: var(--over-tekst);
-}
-.velkommen .linkknap {
-  margin-top: 4px;
-  text-align: center;
 }
 
 .tidsraekke {

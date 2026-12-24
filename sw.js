@@ -4,7 +4,7 @@
 // svarer nettet ikke inden for et par sekunder, bruges den gemte udgave.
 // Dine data berøres ikke af dette; de ligger i telefonens database.
 
-const LAGER = 'madapp-filer-v5';
+const LAGER = 'madapp-filer-v7';
 
 // Alle filer, appen består af. Kommer der en ny fil til, skal den med her
 // (testen i test/sw.test.js siger til, hvis en fil mangler).
@@ -20,6 +20,7 @@ const FILER = [
   'js/hjem.js',
   'js/holdbarhed.js',
   'js/forslag.js',
+  'js/billede.js',
   'js/egneretter.js',
   'js/indkoeb.js',
   'js/indkoebslogik.js',
@@ -39,6 +40,7 @@ const FILER = [
   'js/tilstand.js',
   'js/ui.js',
   'js/vareark.js',
+  'js/vejledning.js',
   'js/varer.js',
   'js/data/enheder.js',
   'js/data/firebase.js',

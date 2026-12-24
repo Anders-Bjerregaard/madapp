@@ -60,7 +60,7 @@ export function aabnEgneRetter(hentDage) {
 // --- Én ret: ny eller en, du har i forvejen ---
 
 export function aabnEgenRet(ret, { hentDage, tilbage } = {}) {
-  const udgangspunkt = ret ?? { navn: '', ingredienser: [], noter: '' };
+  const udgangspunkt = ret ?? { navn: '', ingredienser: [], noter: '', billede: '' };
   let videre = false;   // sættes, når arket lukker for at gå videre til noget andet end listen
 
   const navn = h('input', {
@@ -120,6 +120,7 @@ export function aabnEgenRet(ret, { hentDage, tilbage } = {}) {
   // En fejlbesked forsvinder, så snart der rettes i felterne.
   const formular = h('form', { class: 'formular', oninput: () => { fejl.hidden = true; }, onsubmit: (e) => { e.preventDefault(); gemOgLuk(); } },
     fejl,
+    felter.billedfelt,
     h('div', { class: 'felt' }, h('label', { for: 'ret-navn' }, 'Ret'), navn, ideknap),
     felter.el,
     h('div', { class: 'knapper' },

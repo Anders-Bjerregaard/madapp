@@ -4,11 +4,11 @@ import { tilstand, lyt, slagsFor } from './tilstand.js';
 import { medStatus } from './holdbarhed.js';
 import { daekningPrDag, opsummer } from './planlogik.js';
 import { medRettelser } from './indkoebslogik.js';
-import { billedeFor, skalIngenIngredienser } from './data/retter.js';
+import { skalIngenIngredienser } from './data/retter.js';
 import { iDag, plusDage, mandagFor, ugenummer, visUgedag, visKortDato, dagIMaaned } from './dato.js';
 import { h, ikon, forsvind } from './ui.js';
 import { goerSwipebar } from './swipe.js';
-import { aabnRetvalg, aabnRetark, markerLavet, fjernFraDag, forslagNu, retRaekke, vaelgDag } from './retark.js';
+import { aabnRetvalg, aabnRetark, markerLavet, fjernFraDag, forslagNu, retRaekke, retIkon, vaelgDag } from './retark.js';
 import { aabnEgneRetter, aabnEgenRet } from './egneretter.js';
 
 let dele;
@@ -77,7 +77,7 @@ function tegnDag(dato, linjer) {
   const indhold = h('div', { class: 'vare-indhold' },
     h('button', { type: 'button', class: 'dag-hoved', 'aria-label': `${hvornaar}: ${dag.navn}`, onclick: () => aabnRetark(dato) },
       datoFelt,
-      h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, billedeFor(dag.navn)),
+      retIkon(dag.navn),
       h('span', { class: 'vare-tekst' },
         h('span', { class: 'vare-navn' }, dag.navn),
         tegnStatus(dato, dag, linjer))),

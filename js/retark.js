@@ -2,7 +2,7 @@
 // og markér den som lavet (med spørgsmål om, hvad der skal trækkes fra).
 
 import {
-  tilstand, saetPlan, rydPlan, huskRet, fjernRet, gemVare, fjernVare, slagsFor, stedFor, stedTekst,
+  tilstand, saetPlan, rydPlan, huskRet, fjernRet, gemVare, fjernVare, slagsFor, stedFor, stedTekst, billedeAf,
   gemIndkoeb, fjernIndkoeb,
 } from './tilstand.js';
 import { IDEER, GRUPPENAVNE, billedeFor, skalIngenIngredienser } from './data/retter.js';
@@ -14,6 +14,7 @@ import { medRettelser, brugteAfkrydsninger } from './indkoebslogik.js';
 import { findForslag, udenForslag } from './forslag.js';
 import { iDag, visUgedag, visKortDato, dagIMaaned } from './dato.js';
 import { h, ikon, aabnArk, bekraeft, toast } from './ui.js';
+import { lilleBillede } from './billede.js';
 
 const stort = (tekst) => tekst.charAt(0).toUpperCase() + tekst.slice(1);
 const dagTitel = (dato) => `${stort(visUgedag(dato))} ${visKortDato(dato)}`;
@@ -50,10 +51,17 @@ export async function brugRet(dato, ret, luk = () => {}) {
   toast(`${ret.navn} er sat på ${visUgedag(dato)}`);
 }
 
+// Rettens lille billede i lister: dit eget foto, hvis du har lagt et ind, ellers en tegning.
+export function retIkon(navn, tegning) {
+  const foto = billedeAf(navn);
+  if (foto) return h('span', { class: 'vare-ikon foto', 'aria-hidden': 'true' }, h('img', { src: foto, alt: '' }));
+  return h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, tegning ?? billedeFor(navn));
+}
+
 // En række med en ret, til listerne i arkene og på Madplan-fanen.
 export function retRaekke(ret, undertekst, vedTryk) {
   return h('button', { type: 'button', class: 'ret-raekke', onclick: vedTryk },
-    h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, ret.ikon ?? billedeFor(ret.navn)),
+    retIkon(ret.navn, ret.ikon),
     h('span', { class: 'vare-tekst' },
       h('span', { class: 'vare-navn' }, ret.navn),
       undertekst && h('span', { class: 'vare-detalje' }, undertekst)));
@@ -192,6 +200,46 @@ export function retFelter(ret) {
   ret.ingredienser.forEach((ingrediens) => tilfoejRaekke(ingrediens));
   if (ret.ingredienser.length === 0) tilfoejRaekke();
 
+  // Billedet af retten: tag et med kameraet, eller vælg et, der ligger på enheden.
+  let billede = ret.billede ?? '';
+  let henter = false;
+  const fil = h('input', { type: 'file', id: 'ret-billedfil', class: 'skjult-fil', accept: 'image/*', 'aria-label': 'Vælg billede af retten' });
+  const visning = h('div', { class: 'retbillede' });
+  const tilfoej = h('label', { class: 'tilfoej-billede', for: 'ret-billedfil' });
+  const skift = h('label', { class: 'linkknap', for: 'ret-billedfil' }, 'Skift billede');
+  const fjern = h('button', { type: 'button', class: 'linkknap', onclick: () => { billede = ''; tegnBillede(); } }, 'Fjern billede');
+  const valg = h('div', { class: 'billedvalg' }, skift, fjern);
+  const billedfejl = h('p', { class: 'fejltekst', role: 'alert', hidden: true });
+  function tegnBillede() {
+    valg.hidden = !billede;
+    visning.hidden = !billede;
+    visning.replaceChildren(...(billede ? [h('img', { src: billede, alt: 'Dit billede af retten' })] : []));
+    tilfoej.hidden = Boolean(billede);
+    tilfoej.replaceChildren(h('span', { 'aria-hidden': 'true' }, '📷'), henter ? 'Henter billedet …' : 'Tilføj billede');
+    skift.hidden = !billede;
+    skift.textContent = henter ? 'Henter billedet …' : 'Skift billede';
+    fjern.hidden = !billede || henter;
+  }
+  fil.addEventListener('change', async () => {
+    const valgt = fil.files?.[0];
+    fil.value = '';   // så det samme billede kan vælges igen
+    if (!valgt) return;
+    henter = true;
+    billedfejl.hidden = true;
+    tegnBillede();
+    try {
+      billede = await lilleBillede(valgt);
+    } catch {
+      billedfejl.textContent = 'Billedet kunne ikke læses. Prøv et andet billede.';
+      billedfejl.hidden = false;
+    }
+    henter = false;
+    tegnBillede();
+  });
+  tegnBillede();
+  const billedfelt = h('div', { class: 'felt billedfelt' },
+    visning, tilfoej, valg, fil, billedfejl);
+
   const noter = h('textarea', {
     id: 'ret-noter', rows: 5, autocapitalize: 'sentences',
     placeholder: 'Fx: Brun kødet godt. Lad saucen simre en time. Server med rugbrød.',
@@ -210,8 +258,9 @@ export function retFelter(ret) {
       h('p', { class: 'hjaelp' }, 'Din egen måde at lave retten på. Du behøver ikke skrive noget.')),
   ];
 
-  // Giver { ingredienser, noter } eller null, hvis en mængde mangler (visFejl fortæller hvorfor).
+  // Giver { ingredienser, noter, billede } eller null, hvis en mængde mangler (visFejl fortæller hvorfor).
   function laes(visFejl) {
+    if (henter) return visFejl(tilfoej, 'Billedet er ved at blive gjort klar. Prøv igen om et øjeblik.');
     const ingredienser = [];
     for (const raekke of raekker.children) {
       const ingNavn = raekke.querySelector('.ing-navn');
@@ -221,7 +270,7 @@ export function retFelter(ret) {
       if (Number.isNaN(maengde) || maengde <= 0) return visFejl(ingMaengde, `Skriv en mængde over 0 for ${ingNavn.value.trim()}.`);
       ingredienser.push({ navn: ingNavn.value.trim(), maengde: afrund(maengde), enhed: raekke.querySelector('.ing-enhed').value });
     }
-    return { ingredienser, noter: noter.value.trim() };
+    return { ingredienser, noter: noter.value.trim(), billede };
   }
 
   // Skifter ingredienserne ud, fx med dem fra en idé.
@@ -232,7 +281,7 @@ export function retFelter(ret) {
   }
   const erTom = () => [...raekker.querySelectorAll('.ing-navn')].every((felt) => !felt.value.trim());
 
-  return { el, laes, saet, erTom, foersteIngrediens: () => raekker.querySelector('.ing-navn') };
+  return { el, billedfelt, laes, saet, erTom, foersteIngrediens: () => raekker.querySelector('.ing-navn') };
 }
 
 // --- Ret dagens ret: navn, ingredienser og noter ---
@@ -244,7 +293,7 @@ export function aabnRetark(dato, { nyRet = false } = {}) {
   const navn = h('input', {
     type: 'text', id: 'ret-navn', value: dag.navn, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done',
   });
-  const felter = retFelter(dag);
+  const felter = retFelter({ ...dag, billede: billedeAf(dag.navn) });
   const fejl = h('p', { class: 'fejl', role: 'alert', hidden: true });
 
   // Læser felterne. Giver null og viser en forklaring, hvis noget mangler.
@@ -262,7 +311,7 @@ export function aabnRetark(dato, { nyRet = false } = {}) {
     const ret = laes();
     if (!ret) return null;
     const gemt = await saetPlan(dato, { ...ret, lavet: dag.lavet });
-    await huskRet(ret.navn, ret.ingredienser, ret.noter);
+    await huskRet(ret.navn, ret.ingredienser, ret.noter, ret.billede);
     return gemt;
   }
 
@@ -275,6 +324,7 @@ export function aabnRetark(dato, { nyRet = false } = {}) {
   // En fejlbesked forsvinder, så snart der rettes i felterne.
   const formular = h('form', { class: 'formular', oninput: () => { fejl.hidden = true; }, onsubmit: (e) => { e.preventDefault(); gemOgLuk(); } },
     fejl,
+    felter.billedfelt,
     h('div', { class: 'felt' }, h('label', { for: 'ret-navn' }, 'Ret'), navn),
     felter.el,
     h('div', { class: 'knapper' },
