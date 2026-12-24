@@ -4,7 +4,7 @@
 // svarer nettet ikke inden for et par sekunder, bruges den gemte udgave.
 // Dine data berøres ikke af dette; de ligger i telefonens database.
 
-const LAGER = 'madapp-filer-v11';
+const LAGER = 'madapp-filer-v12';
 
 // Alle filer, appen består af. Kommer der en ny fil til, skal den med her
 // (testen i test/sw.test.js siger til, hvis en fil mangler).

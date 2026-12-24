@@ -507,7 +507,7 @@ main {
 /* Mærket står under teksten, når der ikke er plads ved siden af. */
 .snart-raekke { flex-wrap: wrap; row-gap: 6px; }
 .snart-raekke .vare-tekst { flex: 1 1 200px; }
-.snart-raekke .maerke { flex: none; margin-left: 60px; }
+.snart-raekke .maerke { flex: none; margin-left: 76px; }
 
 .fliser {
   display: grid;
@@ -657,16 +657,24 @@ main {
   background: none;
   text-align: left;
 }
+/* Billedet af en vare eller en ret. Stort, så maden er det første, man ser. */
 .vare-ikon {
   flex: none;
-  width: 48px;
-  height: 48px;
+  width: 64px;
+  height: 64px;
   display: grid;
   place-items: center;
-  border-radius: 15px;
+  border-radius: 19px;
   background: var(--felt);
-  font-size: 26px;
+  font-size: 40px;
   line-height: 1;
+}
+/* Aftensmaden på forsiden er den største. */
+.aften .vare-ikon {
+  width: 76px;
+  height: 76px;
+  border-radius: 22px;
+  font-size: 48px;
 }
 .snart .vare-ikon { background: var(--snart-bg); }
 .over .vare-ikon { background: var(--over-bg); }
