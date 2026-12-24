@@ -1204,6 +1204,15 @@ select {
 .personraekke .taeller { flex: none; gap: 2px; }
 .personraekke .rund { width: 46px; height: 46px; font-size: 24px; }
 .personraekke .taeller-tal { flex: none; min-width: 96px; }
+/* "Hvor mange spiser?" der, hvor man vælger aftensmad */
+.personvalg {
+  margin-bottom: 18px;
+  padding: 8px 8px 8px 16px;
+  background: var(--flade);
+  border: 1px solid var(--linje);
+  border-radius: var(--radius);
+  font-weight: 600;
+}
 
 /* Opskriften: gemt bag en knap, til man vil se eller skrive den */
 .opskrift-knap {
@@ -1344,6 +1353,29 @@ select {
   align-self: center;
   text-align: center;
 }
+/* Skift eller fjern dagens ret, lige under billedet */
+.dagvalg {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.dagvalg-knap {
+  flex: 1 1 0;
+  min-height: 50px;
+  padding: 6px 10px;
+  border: 1px solid var(--linje);
+  border-radius: 14px;
+  background: var(--flade);
+  color: var(--tekst);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.dagvalg-knap.skift {
+  border-color: var(--accent-lys);
+  background: var(--accent-flade);
+  color: var(--accent-moerk);
+}
+.dagvalg-knap:active { background: var(--felt); }
 
 /* Lavet: hvad skal trækkes fra? */
 .ark-tekst { margin: 0 4px 14px; }

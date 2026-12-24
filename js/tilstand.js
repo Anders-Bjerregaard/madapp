@@ -16,7 +16,7 @@ export const tilstand = {
   retter: [],          // gemte retter: { id, navn, ingredienser: [{ navn, maengde, enhed }], noter, billede, personer }
   plan: {},            // madplanen, én ret pr. dato: { '2026-12-23': { id, navn, ingredienser, lavet } }
   forslagTil: true,    // skal appen foreslå retter?
-  personer: STANDARD_PERSONER,   // så mange laver husstanden normalt mad til
+  personer: STANDARD_PERSONER,   // så mange blev der sidst valgt aftensmad til
   guide: { indkoebSet: false },   // hvor langt man er i vejledningen (gælder kun denne enhed)
   indkoeb: [],         // indkøbslistens gemte poster: egne varer og afkrydsninger (se indkoebslogik.js)
   rettelser: [],       // dine rettelser af, hvad der er samme vare: [{ ingrediens, vare, ens }]

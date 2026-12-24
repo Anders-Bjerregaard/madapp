@@ -4,7 +4,7 @@
 // svarer nettet ikke inden for et par sekunder, bruges den gemte udgave.
 // Dine data berøres ikke af dette; de ligger i telefonens database.
 
-const LAGER = 'madapp-filer-v13';
+const LAGER = 'madapp-filer-v14';
 // Fotos af retterne ligger for sig, så de ikke skal hentes igen, hver gang appen opdateres.
 const BILLEDLAGER = 'madapp-billeder-v1';
 

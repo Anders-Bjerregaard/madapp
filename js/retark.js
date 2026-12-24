@@ -2,7 +2,7 @@
 // og markér den som lavet (med spørgsmål om, hvad der skal trækkes fra).
 
 import {
-  tilstand, saetPlan, rydPlan, huskRet, fjernRet, gemVare, fjernVare, slagsFor, stedFor, stedTekst, billedeAf,
+  tilstand, saetPlan, rydPlan, huskRet, fjernRet, saetPersoner, gemVare, fjernVare, slagsFor, stedFor, stedTekst, billedeAf,
   gemIndkoeb, fjernIndkoeb,
 } from './tilstand.js';
 import { IDEER, GRUPPENAVNE, billedeFor, fotoFor, skalIngenIngredienser, opskriftFor } from './data/retter.js';
@@ -45,16 +45,37 @@ export function forslagNu(hoejst = 4, undtagen = []) {
 
 // Sætter en ret fra listen på en dag og husker den under "Dine retter".
 // "luk" lukker det ark, retten blev valgt i, før beskeden vises.
-// Mængderne regnes om til det antal personer, husstanden normalt er.
-export async function brugRet(dato, ret, luk = () => {}) {
+// Mængderne regnes om til det antal personer, der er valgt i arket (ellers det, der blev valgt sidst).
+export async function brugRet(dato, ret, luk = () => {}, personer = tilstand.personer) {
   const fra = ret.personer ?? STANDARD_PERSONER;
   await saetPlan(dato, {
-    navn: ret.navn, ingredienser: omregn(kopi(ret.ingredienser), fra, tilstand.personer),
-    noter: ret.noter || opskriftFor(ret.navn), personer: tilstand.personer,
+    navn: ret.navn, ingredienser: omregn(kopi(ret.ingredienser), fra, personer),
+    noter: ret.noter || opskriftFor(ret.navn), personer,
   });
+  await huskPersoner(personer);
   if (!ret.egen) await huskRet(ret.navn, ret.ingredienser, ret.noter, undefined, fra);
   luk();
   toast(`${ret.navn} er sat på ${visUgedag(dato)}`);
+}
+
+// Antallet fra sidste valg er udgangspunktet næste gang, man vælger aftensmad.
+async function huskPersoner(personer) {
+  if (personer !== tilstand.personer) await saetPersoner(personer);
+}
+
+// "Hvor mange spiser?" i de ark, hvor man vælger aftensmad. Antallet kan skifte fra dag til dag,
+// så det vælges her og ikke under Indstillinger. Det starter på det, der blev valgt sidst
+// (eller på dagens antal, når man skifter retten på en dag).
+function personvalg(start = tilstand.personer) {
+  let antal = start;
+  const tal = taeller({
+    vaerdi: antal, min: 1, max: FLEST_PERSONER, vis: visPersoner,
+    mindre: 'Færre personer', mere: 'Flere personer', vedAendring: (ny) => { antal = ny; },
+  });
+  return {
+    el: h('div', { class: 'personraekke personvalg' }, h('span', null, 'Hvor mange spiser?'), tal.el),
+    antal: () => antal,
+  };
 }
 
 // Rettens lille billede i lister: dit eget foto, hvis du har lagt et ind, ellers appens foto
@@ -89,16 +110,18 @@ export function aabnRetvalg(dato) {
     autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', oninput: () => tegn(),
   });
   const liste = h('div', { class: 'retvalg' });
+  const personer = personvalg(tilstand.plan[dato]?.personer);
   const ark = aabnArk({
     titel: dagTitel(dato),
     klasse: 'hoej',
     indhold: [
       h('form', { class: 'retsoeg', onsubmit: (e) => { e.preventDefault(); if (soeg.value.trim()) nyRet(soeg.value.trim()); } }, soeg),
+      personer.el,
       liste,
     ],
   });
 
-  const vaelg = (ret) => brugRet(dato, ret, () => ark.luk());
+  const vaelg = (ret) => brugRet(dato, ret, () => ark.luk(), personer.antal());
   let gruppe = null;   // den valgte gruppe af idéer; null = alle
 
   // Idéerne med en række knapper øverst, så man kan nøjes med fx "Kylling" eller "Fisk".
@@ -125,8 +148,9 @@ export function aabnRetvalg(dato) {
       await vaelg(kendt);
       return;
     }
-    await saetPlan(dato, { navn, ingredienser: [], personer: tilstand.personer });
-    await huskRet(navn, [], undefined, undefined, tilstand.personer);
+    await saetPlan(dato, { navn, ingredienser: [], personer: personer.antal() });
+    await huskRet(navn, [], undefined, undefined, personer.antal());
+    await huskPersoner(personer.antal());
     ark.luk();
     await ark.lukket;
     aabnRetark(dato, { nyRet: true });
@@ -400,6 +424,16 @@ export function aabnRetark(dato, { nyRet = false } = {}) {
   const formular = h('form', { class: 'formular', oninput: () => { fejl.hidden = true; }, onsubmit: (e) => { e.preventDefault(); gemOgLuk(); } },
     fejl,
     felter.billedfelt,
+    // Vil man alligevel ikke have retten den dag: skift den eller tag den af, uden at rulle ned.
+    h('div', { class: 'dagvalg' },
+      h('button', {
+        type: 'button', class: 'dagvalg-knap skift',
+        onclick: async () => { ark.luk(); await ark.lukket; aabnRetvalg(dato); },
+      }, 'Vælg en anden ret'),
+      h('button', {
+        type: 'button', class: 'dagvalg-knap',
+        onclick: async () => { ark.luk(); fjernFraDag(dato); },
+      }, 'Fjern fra dagen')),
     h('div', { class: 'felt' }, h('label', { for: 'ret-navn' }, 'Ret'), navn),
     felter.el,
     h('div', { class: 'knapper' },
@@ -412,15 +446,7 @@ export function aabnRetark(dato, { nyRet = false } = {}) {
         : h('button', {
           type: 'button', class: 'knap sekundaer',
           onclick: async () => { if (!(await gem())) return; ark.luk(); await ark.lukket; markerLavet(dato); },
-        }, 'Markér som lavet'),
-      h('button', {
-        type: 'button', class: 'linkknap midt',
-        onclick: async () => { ark.luk(); await ark.lukket; aabnRetvalg(dato); },
-      }, 'Vælg en anden ret'),
-      h('button', {
-        type: 'button', class: 'linkknap midt',
-        onclick: async () => { ark.luk(); fjernFraDag(dato); },
-      }, 'Fjern fra dagen')));
+        }, 'Markér som lavet')));
 
   const ark = aabnArk({ titel: dagTitel(dato), indhold: formular, handling: { tekst: 'Gem', klik: gemOgLuk }, klasse: 'hoej' });
   if (nyRet) felter.foersteIngrediens()?.focus();
@@ -430,15 +456,17 @@ export function aabnRetark(dato, { nyRet = false } = {}) {
 export function vaelgDag(ret, dage) {
   const kommende = dage.filter((dato) => dato >= iDag());
   const valgbare = kommende.length > 0 ? kommende : dage;
+  const personer = personvalg();
   const ark = aabnArk({
     titel: ret.navn,
     indhold: [
+      personer.el,
       h('p', { class: 'ark-tekst' }, 'Hvilken dag?'),
       h('ul', { class: 'kort retliste' }, valgbare.map((dato) => {
         const optaget = tilstand.plan[dato];
         return h('li', null, h('button', {
           type: 'button', class: 'ret-raekke',
-          onclick: () => brugRet(dato, ret, () => ark.luk()),
+          onclick: () => brugRet(dato, ret, () => ark.luk(), personer.antal()),
         },
           h('span', { class: 'dag-dato', 'aria-hidden': 'true' },
             h('span', { class: 'dag-navn' }, visUgedag(dato).slice(0, 3)),

@@ -2,7 +2,7 @@
 
 import * as db from './db.js';
 import {
-  tilstand, indlaes, noterEksport, saetFrysetid, saetForslagTil, saetPersoner,
+  tilstand, indlaes, noterEksport, saetFrysetid, saetForslagTil,
   tilfoejSted, omdoebSted, fjernSted, antalPaaSted,
 } from './tilstand.js';
 import { FRYSETYPER } from './data/frysetyper.js';
@@ -13,7 +13,6 @@ import { deling, lytDeling, antalUsendte, opretHusstand, tilslutHusstand, forlad
 import { visKode } from './synklogik.js';
 import { aabnVejledning } from './vejledning.js';
 import { aabnOmBilleder } from './ombilleder.js';
-import { FLEST_PERSONER, visPersoner } from './personer.js';
 import { TEMAER, valgtTema, saetTema } from './tema.js';
 
 export function aabnIndstillinger() {
@@ -69,14 +68,8 @@ function tegnMadplan(sektion) {
     type: 'checkbox', checked: tilstand.forslagTil,
     onchange: () => saetForslagTil(kontakt.checked),
   });
-  const antal = taeller({
-    vaerdi: tilstand.personer, min: 1, max: FLEST_PERSONER, vis: visPersoner,
-    mindre: 'Færre personer', mere: 'Flere personer', vedAendring: (ny) => saetPersoner(ny),
-  });
   sektion.replaceChildren(
     h('h3', null, 'Madplan'),
-    h('div', { class: 'personraekke' }, h('span', null, 'Antal personer'), antal.el),
-    h('p', { class: 'hjaelp' }, 'Retter, du sætter på madplanen, regnes om til så mange. Du kan ændre det for den enkelte ret.'),
     h('label', { class: 'kontakt' },
       h('span', { class: 'vare-tekst' },
         h('span', null, 'Vis forslag til retter'),
