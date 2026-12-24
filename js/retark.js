@@ -5,7 +5,7 @@ import {
   tilstand, saetPlan, rydPlan, huskRet, fjernRet, gemVare, fjernVare, slagsFor, stedFor, stedTekst, billedeAf,
   gemIndkoeb, fjernIndkoeb,
 } from './tilstand.js';
-import { IDEER, GRUPPENAVNE, billedeFor, skalIngenIngredienser, opskriftFor } from './data/retter.js';
+import { IDEER, GRUPPENAVNE, billedeFor, fotoFor, skalIngenIngredienser, opskriftFor } from './data/retter.js';
 import { ENHEDER, visTal, laesTal, afrund, visMaengde } from './data/enheder.js';
 import { medStatus } from './holdbarhed.js';
 import { fordel } from './lager.js';
@@ -57,11 +57,16 @@ export async function brugRet(dato, ret, luk = () => {}) {
   toast(`${ret.navn} er sat på ${visUgedag(dato)}`);
 }
 
-// Rettens lille billede i lister: dit eget foto, hvis du har lagt et ind, ellers en tegning.
+// Rettens lille billede i lister: dit eget foto, hvis du har lagt et ind, ellers appens foto
+// af retten, og ellers en tegning. Kan fotoet ikke hentes (uden net første gang), vises tegningen.
 export function retIkon(navn, tegning) {
-  const foto = billedeAf(navn);
-  if (foto) return h('span', { class: 'vare-ikon foto', 'aria-hidden': 'true' }, h('img', { src: foto, alt: '' }));
-  return h('span', { class: 'vare-ikon', 'aria-hidden': 'true' }, tegning ?? billedeFor(navn));
+  const foto = billedeAf(navn) || fotoFor(navn);
+  const el = h('span', { class: 'vare-ikon', 'aria-hidden': 'true' });
+  const visTegning = () => { el.classList.remove('foto'); el.replaceChildren(tegning ?? billedeFor(navn)); };
+  if (!foto) { visTegning(); return el; }
+  el.classList.add('foto');
+  el.append(h('img', { src: foto, alt: '', loading: 'lazy', onerror: visTegning }));
+  return el;
 }
 
 // En række med en ret, til listerne i arkene og på Madplan-fanen.
@@ -232,7 +237,9 @@ export function retFelter(ret) {
     h('span', { class: 'etiket' }, 'Antal personer'), antal.el);
 
   // Billedet af retten: tag et med kameraet, eller vælg et, der ligger på enheden.
+  // Har du ikke lagt et ind, vises appens foto af retten, hvis den har et.
   let billede = ret.billede ?? '';
+  const appfoto = fotoFor(ret.navn);
   let henter = false;
   const fil = h('input', { type: 'file', id: 'ret-billedfil', class: 'skjult-fil', accept: 'image/*', 'aria-label': 'Vælg billede af retten' });
   const visning = h('div', { class: 'retbillede' });
@@ -242,14 +249,21 @@ export function retFelter(ret) {
   const valg = h('div', { class: 'billedvalg' }, skift, fjern);
   const billedfejl = h('p', { class: 'fejltekst', role: 'alert', hidden: true });
   function tegnBillede() {
-    valg.hidden = !billede;
-    visning.hidden = !billede;
-    visning.replaceChildren(...(billede ? [h('img', { src: billede, alt: 'Dit billede af retten' })] : []));
-    tilfoej.hidden = Boolean(billede);
+    const vist = billede || appfoto;
+    valg.hidden = !vist;
+    visning.hidden = !vist;
+    visning.classList.toggle('appfoto', !billede && Boolean(appfoto));
+    visning.replaceChildren(...(vist ? [h('img', {
+      src: vist, alt: billede ? 'Dit billede af retten' : `Billede af ${ret.navn}`,
+      // Kan appens foto ikke hentes, er der bare ikke noget billede.
+      onerror: () => { if (!billede) { visning.hidden = true; } },
+    })] : []));
+    tilfoej.hidden = Boolean(vist);
     tilfoej.replaceChildren(h('span', { 'aria-hidden': 'true' }, '📷'), henter ? 'Henter billedet …' : 'Tilføj billede');
-    skift.hidden = !billede;
-    skift.textContent = henter ? 'Henter billedet …' : 'Skift billede';
+    skift.hidden = !vist;
+    skift.textContent = henter ? 'Henter billedet …' : (billede ? 'Skift billede' : 'Brug dit eget billede');
     fjern.hidden = !billede || henter;
+    fjern.textContent = appfoto ? 'Brug appens billede' : 'Fjern billede';
   }
   fil.addEventListener('change', async () => {
     const valgt = fil.files?.[0];

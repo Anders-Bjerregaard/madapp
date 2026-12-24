@@ -1152,6 +1152,26 @@ select {
 .ny-egen { color: var(--accent-moerk); }
 .tom-egne { margin: 0 4px 18px; }
 
+/* Om billederne: fotograf og licens for hvert foto */
+.kreditliste li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.kreditliste li + li { border-top: 1px solid var(--linje); }
+.kreditliste img {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: var(--felt);
+}
+.kreditliste .vare-detalje { overflow-wrap: anywhere; }
+.kreditliste a { color: var(--accent-moerk); }
+.om-billeder { align-self: flex-start; }
+
 /* Valg af tema under Indstillinger */
 .temavalg .chip { gap: 8px; }
 .temaprik {

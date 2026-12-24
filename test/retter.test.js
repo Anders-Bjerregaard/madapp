@@ -70,3 +70,53 @@ test('opskriftFor finder appens opskrift ud fra navnet, uanset store og små bog
   assert.equal(opskriftFor('Mormors gryde'), '');
   assert.equal(opskriftFor('Rester'), '');
 });
+
+// --- Fotos af retterne ---
+
+import { readdirSync, readFileSync as laesFil } from 'node:fs';
+import { RETBILLEDER, MAPPE } from '../js/data/retbilleder.js';
+import { fotoFor } from '../js/data/retter.js';
+
+const billedmappe = new URL(`../${MAPPE}`, import.meta.url);
+const billedfiler = readdirSync(billedmappe).filter((fil) => fil.endsWith('.jpg'));
+
+test('hver ret med ingredienser har et foto', () => {
+  const uden = IDEER.filter((ide) => ide.ingredienser.length > 0 && !ide.foto).map((ide) => ide.navn);
+  assert.deepEqual(uden, []);
+});
+
+test('fotoene hører til retter, der findes, og filerne ligger i mappen', () => {
+  const navne = IDEER.map((ide) => ide.navn);
+  for (const [ret, billede] of Object.entries(RETBILLEDER)) {
+    assert.ok(navne.includes(ret), `${ret} er ikke en af appens retter`);
+    assert.ok(billedfiler.includes(billede.fil), `${billede.fil} mangler i ${MAPPE}`);
+    assert.match(billede.fil, /^[a-z0-9-]+\.jpg$/, 'filnavnet er uden æ, ø, å og mellemrum');
+  }
+  assert.deepEqual(billedfiler.filter((fil) => !Object.values(RETBILLEDER).some((b) => b.fil === fil)), [], 'ingen filer, der ikke bruges');
+});
+
+test('hvert foto har fotograf, fri licens og link til originalen', () => {
+  for (const [ret, billede] of Object.entries(RETBILLEDER)) {
+    assert.ok(billede.fotograf.length > 0, `${ret}: fotograf`);
+    assert.match(billede.licens, /^(CC0|Public domain|PD|CC BY(-SA)? \d)/i, `${ret}: licens ${billede.licens}`);
+    assert.match(billede.kilde, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/, `${ret}: kilde`);
+  }
+});
+
+test('et foto vises kun for en ret, der hedder præcis som appens', () => {
+  assert.equal(fotoFor('Lasagne'), `${MAPPE}lasagne.jpg`);
+  assert.equal(fotoFor(' lasagne '), `${MAPPE}lasagne.jpg`);
+  assert.equal(fotoFor('Mors lasagne'), '', 'en anden ret skal ikke have lasagnens billede');
+  assert.equal(fotoFor('Rester'), '');
+  assert.equal(fotoFor(''), '');
+});
+
+test('fotoene er små nok til telefonen og står på listen i sw.js', () => {
+  const sw = laesFil(new URL('../sw.js', import.meta.url), 'utf8');
+  const liste = sw.slice(sw.indexOf('const BILLEDER = ['), sw.indexOf('];', sw.indexOf('const BILLEDER = [')));
+  for (const fil of billedfiler) {
+    assert.ok(liste.includes(`'${MAPPE}${fil}'`), `${fil} mangler på listen BILLEDER i sw.js`);
+    assert.ok(laesFil(new URL(fil, billedmappe)).length < 90_000, `${fil} er for stor`);
+  }
+  assert.equal([...liste.matchAll(/'([^']+)'/g)].length, billedfiler.length, 'listen nævner ikke filer, der ikke findes');
+});

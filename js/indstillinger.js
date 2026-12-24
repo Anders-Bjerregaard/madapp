@@ -12,6 +12,7 @@ import { h, ikon, aabnArk, bekraeft, toast, taeller } from './ui.js';
 import { deling, lytDeling, antalUsendte, opretHusstand, tilslutHusstand, forladHusstand } from './synk.js';
 import { visKode } from './synklogik.js';
 import { aabnVejledning } from './vejledning.js';
+import { aabnOmBilleder } from './ombilleder.js';
 import { FLEST_PERSONER, visPersoner } from './personer.js';
 import { TEMAER, valgtTema, saetTema } from './tema.js';
 
@@ -35,7 +36,11 @@ export function aabnIndstillinger() {
     h('button', {
       type: 'button', class: 'knap sekundaer',
       onclick: async () => { ark.luk(); await ark.lukket; aabnVejledning(); },
-    }, 'Sådan virker appen'));
+    }, 'Sådan virker appen'),
+    h('button', {
+      type: 'button', class: 'linkknap om-billeder',
+      onclick: async () => { ark.luk(); await ark.lukket; aabnOmBilleder(); },
+    }, 'Om billederne af retterne'));
   const sektioner = deling.mulig ? [delt, steder, plan, udseende, tider, kopi, hjaelp] : [steder, plan, udseende, tider, kopi, hjaelp];
   const ark = aabnArk({ titel: 'Indstillinger', indhold: sektioner, klasse: 'hoej' });
 

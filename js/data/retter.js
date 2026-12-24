@@ -8,6 +8,7 @@
 // Ekstra søgeord er varer, retten også kan laves af (fx "dyrekølle" til vildtgryde).
 
 import { OPSKRIFTER } from './opskrifter.js';
+import { RETBILLEDER, MAPPE } from './retbilleder.js';
 
 const GRUPPER = [
   ['Hakket kød', [
@@ -139,6 +140,7 @@ export const IDEER = GRUPPER.flatMap(([gruppe, liste]) => liste.map(([navn, ikon
   gruppe,
   ingredienser: ingredienser.map(([ingrediens, maengde, enhed]) => ({ navn: ingrediens, maengde, enhed })),
   noter: OPSKRIFTER[navn] ?? '',
+  foto: RETBILLEDER[navn] ? MAPPE + RETBILLEDER[navn].fil : '',
   soeg,
 })));
 
@@ -148,7 +150,14 @@ export function opskriftFor(navn) {
   return IDEER.find((ide) => ide.navn.toLowerCase() === tekst)?.noter ?? '';
 }
 
-// Billedet til en ret: idéens eget billede, ellers gættet ud fra navnet.
+// Appens foto af en ret, der hedder præcis som en af idéerne. Ellers ''.
+// (Kun ved præcis samme navn, så billedet altid viser den ret, der står.)
+export function fotoFor(navn) {
+  const tekst = String(navn ?? '').trim().toLowerCase();
+  return IDEER.find((ide) => ide.navn.toLowerCase() === tekst)?.foto ?? '';
+}
+
+// Tegningen til en ret uden foto: idéens egen, ellers gættet ud fra navnet.
 const BILLEDER = [
   [['lasagne', 'pasta', 'spaghetti', 'carbonara', 'kødsovs'], '🍝'], [['pizza'], '🍕'], [['burger'], '🍔'], [['taco', 'tortilla', 'wrap', 'fajita'], '🌮'],
   [['suppe'], '🥣'], [['karry', 'curry', 'gryde', 'gullasch'], '🍲'], [['kylling', 'høns'], '🍗'], [['fisk', 'laks', 'torsk', 'rødspætte', 'sild'], '🐟'],
