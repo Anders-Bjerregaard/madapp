@@ -10,6 +10,7 @@ import { saetNavigator } from './rute.js';
 import * as synk from './synk.js';
 import { iDag, visLangDato } from './dato.js';
 import { h, ikon } from './ui.js';
+import { startTema } from './tema.js';
 
 const FANER = [
   { id: 'hjem', navn: 'Hjem', ikon: 'hus', modul: hjem },
@@ -49,6 +50,7 @@ function visFane(id, valg) {
 }
 
 async function start() {
+  startTema();
   document.getElementById('aabn-indstillinger').append(ikon('tandhjul'));
 
   try {

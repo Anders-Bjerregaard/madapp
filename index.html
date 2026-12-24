@@ -13,6 +13,16 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/ikon-180.png">
   <link rel="icon" type="image/png" href="icons/ikon-192.png">
+  <script>
+    // Temaet sættes, før siden tegnes, så appen ikke blinker lyst først. Se js/tema.js.
+    try {
+      var tema = localStorage.getItem('madapp-tema');
+      if (tema === 'moerk' || (tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.dataset.tema = 'moerk';
+        document.querySelector('meta[name="theme-color"]').content = '#1E1915';
+      }
+    } catch (fejl) { /* uden adgang til lageret: lyst tema */ }
+  </script>
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>

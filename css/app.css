@@ -18,10 +18,58 @@
   --over-bg: #F2D9D3;       /* dæmpet rød: over tiden */
   --over-tekst: #8A3A2E;
   --over-stribe: #C0685A;
+  --paa-accent: #fff;       /* tekst oven på accentfarven */
+  --vigtig-fra: #588A6D;    /* den fremhævede genvej på forsiden */
+  --vigtig-til: #3D614A;
+  --greb: #CFC7B6;          /* håndtaget øverst på et ark */
+  --pladsholder: #8A8B82;
+  --bg-klar: rgba(243, 239, 230, 0);   /* baggrunden, helt gennemsigtig */
+  --daekke: rgba(47, 48, 44, 0.42);    /* det, der lægger sig bag et ark */
+  --besked-bg: #383A34;
+  --besked-tekst: #F6F3EC;
+  --besked-knap: #C5E2CD;
+  --pil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235F6058' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --radius: 18px;
   --skygge: 0 1px 2px rgba(70, 58, 30, 0.06), 0 6px 18px rgba(70, 58, 30, 0.07);
   --bredde: 560px;
   color-scheme: light;
+}
+
+/* Mørkt tema: varmt som espresso og mørk chokolade, med madens egne farver.
+   Grøn som friske krydderurter til det, man kan trykke på, safrangul til "brug snart",
+   tomatrød til "over tiden" og isblå til fryseren. */
+:root[data-tema="moerk"] {
+  --bg: #1E1915;
+  --flade: #2B241F;
+  --felt: #3A3029;
+  --tekst: #F7EFE4;
+  --daempet: #C2B5A5;
+  --linje: #4A3E34;
+  --accent: #74BD88;
+  --accent-moerk: #93D3A4;
+  --accent-lys: #46755A;
+  --accent-flade: #25392C;
+  --kold: #8FC8DC;
+  --kold-flade: #1F3741;
+  --snart-bg: #4D3C0F;
+  --snart-tekst: #F8D76E;
+  --snart-stribe: #EDBE33;
+  --over-bg: #51231C;
+  --over-tekst: #FAAE9E;
+  --over-stribe: #EA6650;
+  --paa-accent: #10201A;
+  --vigtig-fra: #8AD09D;
+  --vigtig-til: #5FAF79;
+  --greb: #5A4C40;
+  --pladsholder: #96897B;
+  --bg-klar: rgba(30, 25, 21, 0);
+  --daekke: rgba(0, 0, 0, 0.6);
+  --besked-bg: #F3EADC;
+  --besked-tekst: #2B241F;
+  --besked-knap: #2F6B45;
+  --pil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23C2B5A5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --skygge: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.3);
+  color-scheme: dark;
 }
 @media (min-width: 720px) {
   :root { --bredde: 860px; }
@@ -201,7 +249,7 @@ main {
   border: 1.5px solid var(--accent);
   border-radius: 16px;
   background: var(--accent);
-  color: #fff;
+  color: var(--paa-accent);
   font-weight: 600;
   transition: transform 0.12s, background-color 0.12s;
 }
@@ -289,7 +337,7 @@ main {
 .valg input:checked + .chip {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--paa-accent);
   font-weight: 600;
 }
 
@@ -319,8 +367,8 @@ main {
   transition: transform 0.14s;
 }
 .genvej.vigtig {
-  background: linear-gradient(150deg, #588A6D, #3D614A);
-  color: #fff;
+  background: linear-gradient(150deg, var(--vigtig-fra), var(--vigtig-til));
+  color: var(--paa-accent);
 }
 .genvej:active { transform: scale(0.96); }
 
@@ -400,7 +448,7 @@ main {
   place-items: center;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--paa-accent);
   font-weight: 700;
 }
 .guide-trin .faerdig .guide-nr {
@@ -456,7 +504,10 @@ main {
 }
 .snart-raekke:active { background: var(--felt); }
 .snart-raekke .vare-navn { font-size: 17px; }
-.snart-raekke .maerke { flex: none; }
+/* Mærket står under teksten, når der ikke er plads ved siden af. */
+.snart-raekke { flex-wrap: wrap; row-gap: 6px; }
+.snart-raekke .vare-tekst { flex: 1 1 200px; }
+.snart-raekke .maerke { flex: none; margin-left: 60px; }
 
 .fliser {
   display: grid;
@@ -579,7 +630,7 @@ main {
   display: flex;
   align-items: center;
   padding: 0 22px;
-  color: #fff;
+  color: var(--paa-accent);
   font-weight: 700;
   opacity: 0;
 }
@@ -687,7 +738,7 @@ main {
 }
 .brugt:active {
   background: var(--accent);
-  color: #fff;
+  color: var(--paa-accent);
   transform: scale(0.9);
 }
 
@@ -698,7 +749,7 @@ main {
   display: flex;
   gap: 10px;
   padding: 18px 0 12px;
-  background: linear-gradient(to top, var(--bg) 72%, rgba(243, 239, 230, 0));
+  background: linear-gradient(to top, var(--bg) 72%, var(--bg-klar));
 }
 .bundknap .scanknap {
   width: auto;
@@ -726,7 +777,7 @@ dialog {
   padding: 0;
 }
 dialog::backdrop {
-  background: rgba(47, 48, 44, 0.42);
+  background: var(--daekke);
   animation: toning 0.25s ease-out;
 }
 
@@ -757,7 +808,7 @@ dialog::backdrop {
   height: 5px;
   margin: 8px auto 0;
   border-radius: 3px;
-  background: #CFC7B6;
+  background: var(--greb);
 }
 .ark-top {
   flex: none;
@@ -839,10 +890,10 @@ textarea {
   -webkit-appearance: none;
   appearance: none;
 }
-input::placeholder, textarea::placeholder { color: #8A8B82; }
+input::placeholder, textarea::placeholder { color: var(--pladsholder); }
 select {
   padding-right: 40px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235F6058' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: var(--pil);
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 20px;
@@ -1037,7 +1088,7 @@ select {
   background: var(--accent);
 }
 .dag.idag .dag-navn,
-.dag.idag .dag-tal { color: #fff; }
+.dag.idag .dag-tal { color: var(--paa-accent); }
 .dag.foer .dag-dato,
 .dag.lavet .vare-navn { opacity: 0.55; }
 .dag-status {
@@ -1092,6 +1143,19 @@ select {
 .ny-egen .vare-ikon { background: var(--accent-flade); }
 .ny-egen { color: var(--accent-moerk); }
 .tom-egne { margin: 0 4px 18px; }
+
+/* Valg af tema under Indstillinger */
+.temavalg .chip { gap: 8px; }
+.temaprik {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: #F3EFE6;
+}
+.temaprik.moerk { background: #1E1915; }
+.temaprik.auto { background: linear-gradient(90deg, #F3EFE6 50%, #1E1915 50%); }
 
 /* Antal personer på en ret */
 .felt.personfelt {
@@ -1335,7 +1399,7 @@ select {
   place-items: center;
   border: 0;
   background: none;
-  color: #fff;
+  color: var(--paa-accent);
 }
 .kryds::before {
   content: '';
@@ -1556,8 +1620,8 @@ select {
   gap: 12px;
   padding: 6px 6px 6px 16px;
   border-radius: 16px;
-  background: #383A34;
-  color: #F6F3EC;
+  background: var(--besked-bg);
+  color: var(--besked-tekst);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
   animation: besked-op 0.25s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
@@ -1571,6 +1635,6 @@ dialog .toast { bottom: calc(env(safe-area-inset-bottom) + 20px); }
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #C5E2CD;
+  color: var(--besked-knap);
   font-weight: 700;
 }

@@ -13,6 +13,7 @@ import { deling, lytDeling, antalUsendte, opretHusstand, tilslutHusstand, forlad
 import { visKode } from './synklogik.js';
 import { aabnVejledning } from './vejledning.js';
 import { FLEST_PERSONER, visPersoner } from './personer.js';
+import { TEMAER, valgtTema, saetTema } from './tema.js';
 
 export function aabnIndstillinger() {
   const delt = h('section', { class: 'sektion' });
@@ -20,8 +21,10 @@ export function aabnIndstillinger() {
   const steder = h('section', { class: 'sektion' });
   const tider = h('section', { class: 'sektion' });
   const plan = h('section', { class: 'sektion' });
+  const udseende = h('section', { class: 'sektion' });
 
   tegnDeling(delt);
+  tegnUdseende(udseende);
   tegnMadplan(plan);
   tegnKopi(kopi);
   tegnSteder(steder);
@@ -33,12 +36,25 @@ export function aabnIndstillinger() {
       type: 'button', class: 'knap sekundaer',
       onclick: async () => { ark.luk(); await ark.lukket; aabnVejledning(); },
     }, 'Sådan virker appen'));
-  const sektioner = deling.mulig ? [delt, steder, plan, tider, kopi, hjaelp] : [steder, plan, tider, kopi, hjaelp];
+  const sektioner = deling.mulig ? [delt, steder, plan, udseende, tider, kopi, hjaelp] : [steder, plan, udseende, tider, kopi, hjaelp];
   const ark = aabnArk({ titel: 'Indstillinger', indhold: sektioner, klasse: 'hoej' });
 
   // Hold øje med delingen, så længe arket er åbent.
   const stop = lytDeling(() => { tegnDeling(delt); tegnKopi(kopi); });
   ark.lukket.then(stop);
+}
+
+// --- Udseende ---
+
+function tegnUdseende(sektion) {
+  const nu = valgtTema();
+  sektion.replaceChildren(
+    h('h3', null, 'Udseende'),
+    h('div', { class: 'valg temavalg', role: 'radiogroup', 'aria-label': 'Tema' },
+      TEMAER.map((tema) => h('label', null,
+        h('input', { type: 'radio', name: 'tema', value: tema.id, checked: tema.id === nu, onchange: () => saetTema(tema.id) }),
+        h('span', { class: 'chip' }, h('span', { class: `temaprik ${tema.id}` }), tema.navn)))),
+    h('p', { class: 'hjaelp' }, 'Automatisk skifter mellem lyst og mørkt sammen med telefonen. Valget gælder kun denne enhed.'));
 }
 
 // --- Madplan ---
