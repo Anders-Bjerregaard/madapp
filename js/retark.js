@@ -13,8 +13,9 @@ import { sammeNavn } from './navne.js';
 import { medRettelser, brugteAfkrydsninger } from './indkoebslogik.js';
 import { findForslag, udenForslag } from './forslag.js';
 import { iDag, visUgedag, visKortDato, dagIMaaned } from './dato.js';
-import { h, ikon, aabnArk, bekraeft, toast } from './ui.js';
+import { h, ikon, aabnArk, bekraeft, toast, taeller } from './ui.js';
 import { lilleBillede } from './billede.js';
+import { STANDARD_PERSONER, FLEST_PERSONER, omregn, omregnMaengde, visPersoner } from './personer.js';
 
 const stort = (tekst) => tekst.charAt(0).toUpperCase() + tekst.slice(1);
 const dagTitel = (dato) => `${stort(visUgedag(dato))} ${visKortDato(dato)}`;
@@ -44,9 +45,14 @@ export function forslagNu(hoejst = 4, undtagen = []) {
 
 // Sætter en ret fra listen på en dag og husker den under "Dine retter".
 // "luk" lukker det ark, retten blev valgt i, før beskeden vises.
+// Mængderne regnes om til det antal personer, husstanden normalt er.
 export async function brugRet(dato, ret, luk = () => {}) {
-  await saetPlan(dato, { navn: ret.navn, ingredienser: kopi(ret.ingredienser), noter: ret.noter || opskriftFor(ret.navn) });
-  if (!ret.egen) await huskRet(ret.navn, ret.ingredienser, ret.noter);
+  const fra = ret.personer ?? STANDARD_PERSONER;
+  await saetPlan(dato, {
+    navn: ret.navn, ingredienser: omregn(kopi(ret.ingredienser), fra, tilstand.personer),
+    noter: ret.noter || opskriftFor(ret.navn), personer: tilstand.personer,
+  });
+  if (!ret.egen) await huskRet(ret.navn, ret.ingredienser, ret.noter, undefined, fra);
   luk();
   toast(`${ret.navn} er sat på ${visUgedag(dato)}`);
 }
@@ -114,8 +120,8 @@ export function aabnRetvalg(dato) {
       await vaelg(kendt);
       return;
     }
-    await saetPlan(dato, { navn, ingredienser: [] });
-    await huskRet(navn, []);
+    await saetPlan(dato, { navn, ingredienser: [], personer: tilstand.personer });
+    await huskRet(navn, [], undefined, undefined, tilstand.personer);
     ark.luk();
     await ark.lukket;
     aabnRetark(dato, { nyRet: true });
@@ -180,25 +186,50 @@ export function aabnRetvalg(dato) {
 
 export function retFelter(ret) {
   const raekker = h('div', { class: 'ingredienser' });
+  let personer = ret.personer ?? STANDARD_PERSONER;
 
-  function tilfoejRaekke(ingrediens = { navn: '', maengde: 1, enhed: 'stk' }) {
+  // Hver række husker den mængde, der sidst blev skrevet, og hvor mange den var til ("grund").
+  // Så giver 4 → 5 → 4 personer præcis det, man startede med, uden at afrundingen flytter noget.
+  function tilfoejRaekke(ingrediens = { navn: '', maengde: 1, enhed: 'stk' }, til = personer) {
+    const grund = { maengde: ingrediens.maengde, personer: til };
+    const vist = omregnMaengde(ingrediens.maengde, ingrediens.enhed, til, personer);
     const raekke = h('div', { class: 'ingrediens' },
       h('input', {
         type: 'text', class: 'ing-navn', value: ingrediens.navn, placeholder: 'Fx hakket oksekød', 'aria-label': 'Ingrediens',
         autocomplete: 'off', autocapitalize: 'none', enterkeyhint: 'next',
       }),
       h('input', {
-        type: 'text', class: 'ing-maengde', inputmode: 'decimal', value: visTal(ingrediens.maengde), 'aria-label': 'Mængde',
+        type: 'text', class: 'ing-maengde', inputmode: 'decimal', value: visTal(vist), 'aria-label': 'Mængde',
         autocomplete: 'off', onfocus: (e) => e.target.select(),
+        oninput: (e) => {
+          const tal = laesTal(e.target.value);
+          if (!Number.isNaN(tal) && tal > 0) raekke.grund = { maengde: tal, personer };
+        },
       }),
       h('select', { class: 'ing-enhed', 'aria-label': 'Enhed' },
         ENHEDER.map((enhed) => h('option', { value: enhed.id, selected: enhed.id === ingrediens.enhed }, enhed.navn))),
       h('button', { type: 'button', class: 'fjern-ret', 'aria-label': 'Fjern ingrediens', onclick: () => raekke.remove() }, '×'));
+    raekke.grund = grund;
     raekker.append(raekke);
     return raekke;
   }
   ret.ingredienser.forEach((ingrediens) => tilfoejRaekke(ingrediens));
   if (ret.ingredienser.length === 0) tilfoejRaekke();
+
+  // Antal personer: plus og minus regner alle mængderne om.
+  const antal = taeller({
+    vaerdi: personer, min: 1, max: FLEST_PERSONER, vis: visPersoner,
+    mindre: 'Færre personer', mere: 'Flere personer',
+    vedAendring: (ny) => {
+      personer = ny;
+      for (const raekke of raekker.children) {
+        const { maengde, personer: til } = raekke.grund;
+        raekke.querySelector('.ing-maengde').value = visTal(omregnMaengde(maengde, raekke.querySelector('.ing-enhed').value, til, personer));
+      }
+    },
+  });
+  const personfelt = h('div', { class: 'felt personfelt' },
+    h('span', { class: 'etiket' }, 'Antal personer'), antal.el);
 
   // Billedet af retten: tag et med kameraet, eller vælg et, der ligger på enheden.
   let billede = ret.billede ?? '';
@@ -250,7 +281,7 @@ export function retFelter(ret) {
   // Opskriften ligger gemt bag én knap, så den ikke fylder, før man vil se eller skrive den.
   const opskrift = h('div', { class: 'opskrift-indhold', id: 'ret-opskrift', hidden: true },
     noter,
-    h('p', { class: 'hjaelp' }, 'Appens retter har en opskrift til cirka 4 personer. Ret den til, som du selv laver retten, eller skriv din egen.'));
+    h('p', { class: 'hjaelp' }, 'Appens opskrifter er skrevet til 4 personer. Mængder, der står inde i teksten, følger ikke antallet ovenfor. Ret opskriften til, eller skriv din egen.'));
   const opskriftTekst = h('span', { class: 'opskrift-tekst' });
   const opskriftKnap = h('button', {
     type: 'button', class: 'opskrift-knap', 'aria-expanded': 'false', 'aria-controls': 'ret-opskrift',
@@ -273,6 +304,7 @@ export function retFelter(ret) {
   visOpskrift(false);
 
   const el = [
+    personfelt,
     h('div', { class: 'felt' },
       h('span', { class: 'etiket' }, 'Ingredienser'),
       raekker,
@@ -281,7 +313,7 @@ export function retFelter(ret) {
     h('div', { class: 'felt opskrift' }, opskriftKnap, opskrift),
   ];
 
-  // Giver { ingredienser, noter, billede } eller null, hvis en mængde mangler (visFejl fortæller hvorfor).
+  // Giver { ingredienser, noter, billede, personer } eller null, hvis en mængde mangler (visFejl fortæller hvorfor).
   function laes(visFejl) {
     if (henter) return visFejl(tilfoej, 'Billedet er ved at blive gjort klar. Prøv igen om et øjeblik.');
     const ingredienser = [];
@@ -293,13 +325,13 @@ export function retFelter(ret) {
       if (Number.isNaN(maengde) || maengde <= 0) return visFejl(ingMaengde, `Skriv en mængde over 0 for ${ingNavn.value.trim()}.`);
       ingredienser.push({ navn: ingNavn.value.trim(), maengde: afrund(maengde), enhed: raekke.querySelector('.ing-enhed').value });
     }
-    return { ingredienser, noter: noter.value.trim(), billede };
+    return { ingredienser, noter: noter.value.trim(), billede, personer };
   }
 
-  // Skifter ingredienserne ud, fx med dem fra en idé.
-  function saet(ingredienser) {
+  // Skifter ingredienserne ud, fx med dem fra en idé. "til" er, hvor mange de rækker til.
+  function saet(ingredienser, til = personer) {
     raekker.replaceChildren();
-    ingredienser.forEach((ingrediens) => tilfoejRaekke(ingrediens));
+    ingredienser.forEach((ingrediens) => tilfoejRaekke(ingrediens, til));
     if (ingredienser.length === 0) tilfoejRaekke();
   }
   const erTom = () => [...raekker.querySelectorAll('.ing-navn')].every((felt) => !felt.value.trim());
@@ -322,7 +354,7 @@ export function aabnRetark(dato, { nyRet = false } = {}) {
   const navn = h('input', {
     type: 'text', id: 'ret-navn', value: dag.navn, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done',
   });
-  const felter = retFelter({ ...dag, billede: billedeAf(dag.navn) });
+  const felter = retFelter({ ...dag, personer: dag.personer ?? STANDARD_PERSONER, billede: billedeAf(dag.navn) });
   const fejl = h('p', { class: 'fejl', role: 'alert', hidden: true });
 
   // Læser felterne. Giver null og viser en forklaring, hvis noget mangler.
@@ -340,7 +372,7 @@ export function aabnRetark(dato, { nyRet = false } = {}) {
     const ret = laes();
     if (!ret) return null;
     const gemt = await saetPlan(dato, { ...ret, lavet: dag.lavet });
-    await huskRet(ret.navn, ret.ingredienser, ret.noter, ret.billede);
+    await huskRet(ret.navn, ret.ingredienser, ret.noter, ret.billede, ret.personer);
     return gemt;
   }
 

@@ -1093,6 +1093,26 @@ select {
 .ny-egen { color: var(--accent-moerk); }
 .tom-egne { margin: 0 4px 18px; }
 
+/* Antal personer på en ret */
+.felt.personfelt {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.personfelt .taeller { flex: none; gap: 2px; }
+.personfelt .rund { width: 46px; height: 46px; font-size: 24px; }
+.personfelt .taeller-tal { flex: none; min-width: 104px; }
+.personraekke {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.personraekke .taeller { flex: none; gap: 2px; }
+.personraekke .rund { width: 46px; height: 46px; font-size: 24px; }
+.personraekke .taeller-tal { flex: none; min-width: 96px; }
+
 /* Opskriften: gemt bag en knap, til man vil se eller skrive den */
 .opskrift-knap {
   width: 100%;

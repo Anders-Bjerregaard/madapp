@@ -2,6 +2,7 @@
 // uden først at vælge en dag, med ingredienser og din egen opskrift.
 
 import { tilstand, gemRet, fjernRet } from './tilstand.js';
+import { STANDARD_PERSONER } from './personer.js';
 import { IDEER, billedeFor, skalIngenIngredienser, opskriftFor } from './data/retter.js';
 import { sammeNavn } from './navne.js';
 import { h, ikon, aabnArk, bekraeft, toast } from './ui.js';
@@ -60,7 +61,9 @@ export function aabnEgneRetter(hentDage) {
 // --- Én ret: ny eller en, du har i forvejen ---
 
 export function aabnEgenRet(ret, { hentDage, tilbage } = {}) {
-  const udgangspunkt = ret ?? { navn: '', ingredienser: [], noter: '', billede: '' };
+  const udgangspunkt = ret
+    ? { ...ret, personer: ret.personer ?? STANDARD_PERSONER }
+    : { navn: '', ingredienser: [], noter: '', billede: '', personer: tilstand.personer };
   let videre = false;   // sættes, når arket lukker for at gå videre til noget andet end listen
 
   const navn = h('input', {
@@ -77,7 +80,7 @@ export function aabnEgenRet(ret, { hentDage, tilbage } = {}) {
     ideknap.hidden = !ide || !felter.erTom();
     if (ideknap.hidden) return;
     ideknap.textContent = `Start med ingredienser og opskrift fra “${ide.navn}”`;
-    ideknap.onclick = () => { felter.saet(kopi(ide.ingredienser)); felter.saetOpskrift(ide.noter); ideknap.hidden = true; };
+    ideknap.onclick = () => { felter.saet(kopi(ide.ingredienser), STANDARD_PERSONER); felter.saetOpskrift(ide.noter); ideknap.hidden = true; };
   }
 
   function laes() {

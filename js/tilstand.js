@@ -8,13 +8,15 @@ import { nytStempel } from './synklogik.js';
 import { sammeNavn } from './navne.js';
 import { foraeldede } from './indkoebslogik.js';
 import { iDag } from './dato.js';
+import { STANDARD_PERSONER } from './personer.js';
 
 export const tilstand = {
   varer: [],
   steder: [],          // frysere og køleskabe: { id, navn, slags: 'fryser' | 'koeleskab' }
-  retter: [],          // gemte retter: { id, navn, ingredienser: [{ navn, maengde, enhed }], noter, billede }
+  retter: [],          // gemte retter: { id, navn, ingredienser: [{ navn, maengde, enhed }], noter, billede, personer }
   plan: {},            // madplanen, én ret pr. dato: { '2026-12-23': { id, navn, ingredienser, lavet } }
   forslagTil: true,    // skal appen foreslå retter?
+  personer: STANDARD_PERSONER,   // så mange laver husstanden normalt mad til
   guide: { indkoebSet: false },   // hvor langt man er i vejledningen (gælder kun denne enhed)
   indkoeb: [],         // indkøbslistens gemte poster: egne varer og afkrydsninger (se indkoebslogik.js)
   rettelser: [],       // dine rettelser af, hvad der er samme vare: [{ ingrediens, vare, ens }]
@@ -99,6 +101,7 @@ export async function indlaes() {
   tilstand.retter = alleRetter.filter(findes).sort((a, b) => a.navn.localeCompare(b.navn, 'da'));
   tilstand.plan = Object.fromEntries(helePlanen.filter(findes).map((dag) => [dag.id, dag]));
   tilstand.forslagTil = gemt.forslagTil ?? true;
+  tilstand.personer = gemt.personer ?? STANDARD_PERSONER;
   tilstand.guide = { indkoebSet: false, ...gemt.guide };
   tilstand.rettelser = gemt.rettelser ?? [];
   // Afkrydsninger fra en indkøbstur for flere dage siden ryddes væk.
@@ -198,13 +201,15 @@ export async function fjernSted(id) {
 
 // --- Madplan og retter ---
 
-// Sætter en ret på en dag (én ret pr. dag). ret: { navn, ingredienser, noter?, lavet? }
+// Sætter en ret på en dag (én ret pr. dag). ret: { navn, ingredienser, noter?, personer?, lavet? }
+// Mængderne er dem, der skal bruges den dag, til så mange personer.
 export async function saetPlan(dato, ret) {
   const dag = await gemDelt('plan', {
     id: dato,
     navn: ret.navn,
     ingredienser: ret.ingredienser.map(({ navn, maengde, enhed }) => ({ navn, maengde, enhed })),
     noter: (ret.noter ?? '').trim(),
+    personer: ret.personer ?? STANDARD_PERSONER,
     lavet: Boolean(ret.lavet),
   });
   tilstand.plan = { ...tilstand.plan, [dato]: dag };
@@ -226,11 +231,11 @@ export async function rydPlan(dato) {
 // Gemmer en ret under "Dine retter", så den kan vælges igen. Findes navnet allerede,
 // får retten de nye ingredienser. Noterne ("sådan laver jeg den") bliver stående,
 // medmindre der følger nye med.
-export async function huskRet(navn, ingredienser, noter, billede) {
+export async function huskRet(navn, ingredienser, noter, billede, personer) {
   const kendt = tilstand.retter.find((ret) => sammeNavn(ret.navn, navn));
   return gemRet({
     id: kendt?.id, navn: kendt?.navn ?? navn, ingredienser,
-    noter: noter ?? kendt?.noter, billede: billede ?? kendt?.billede,
+    noter: noter ?? kendt?.noter, billede: billede ?? kendt?.billede, personer,
   });
 }
 
@@ -240,7 +245,8 @@ export function billedeAf(navn) {
 }
 
 // Gemmer en af dine egne retter. Med id rettes den ret (også navnet); uden id oprettes en ny.
-export async function gemRet({ id, navn, ingredienser, noter, billede }) {
+// personer: hvor mange ingredienserne rækker til.
+export async function gemRet({ id, navn, ingredienser, noter, billede, personer }) {
   const kendt = tilstand.retter.find((ret) => ret.id === id);
   const ret = await gemDelt('retter', {
     ...(kendt ?? { id: nytId(), oprettet: Date.now() }),
@@ -248,6 +254,7 @@ export async function gemRet({ id, navn, ingredienser, noter, billede }) {
     ingredienser: ingredienser.map((i) => ({ navn: i.navn, maengde: i.maengde, enhed: i.enhed })),
     noter: (noter ?? '').trim(),
     billede: billede ?? '',
+    personer: personer ?? STANDARD_PERSONER,
   });
   tilstand.retter = [...tilstand.retter.filter((r) => r.id !== ret.id), ret]
     .sort((a, b) => a.navn.localeCompare(b.navn, 'da'));
@@ -266,6 +273,13 @@ export async function saetGuide(aendring) {
   tilstand.guide = { ...tilstand.guide, ...aendring };
   meld();   // skærmen først, så knappen virker med det samme
   await gemIndstilling('guide', tilstand.guide);
+}
+
+// Hvor mange husstanden normalt laver mad til. Deles med de andre enheder.
+export async function saetPersoner(antal) {
+  tilstand.personer = antal;
+  meld();
+  await gemDelt('indstillinger', { id: 'personer', vaerdi: antal });
 }
 
 export async function saetForslagTil(til) {

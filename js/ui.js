@@ -197,11 +197,11 @@ export function toast(tekst, { fortryd, varighed = 7000 } = {}) {
 
 // --- Tæller med minus og plus ---
 
-export function taeller({ vaerdi, min = 1, max = 60, vis = String, navn = 'værdi', vedAendring }) {
+export function taeller({ vaerdi, min = 1, max = 60, vis = String, navn = 'værdi', mindre = `Mindre ${navn}`, mere = `Mere ${navn}`, vedAendring }) {
   let nu = vaerdi;
   const tal = h('output', { class: 'taeller-tal' });
-  const minus = h('button', { type: 'button', class: 'rund', 'aria-label': `Mindre ${navn}`, onclick: () => saet(nu - 1) }, '−');
-  const plus = h('button', { type: 'button', class: 'rund', 'aria-label': `Mere ${navn}`, onclick: () => saet(nu + 1) }, '+');
+  const minus = h('button', { type: 'button', class: 'rund', 'aria-label': mindre, onclick: () => saet(nu - 1) }, '−');
+  const plus = h('button', { type: 'button', class: 'rund', 'aria-label': mere, onclick: () => saet(nu + 1) }, '+');
 
   function saet(ny, givBesked = true) {
     nu = Math.min(max, Math.max(min, ny));
