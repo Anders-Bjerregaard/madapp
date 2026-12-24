@@ -1093,6 +1093,32 @@ select {
 .ny-egen { color: var(--accent-moerk); }
 .tom-egne { margin: 0 4px 18px; }
 
+/* Opskriften: gemt bag en knap, til man vil se eller skrive den */
+.opskrift-knap {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--linje);
+  border-radius: 14px;
+  background: var(--flade);
+  color: var(--accent-moerk);
+  font-weight: 600;
+  text-align: left;
+}
+.opskrift-knap:active { background: var(--felt); }
+.opskrift-tekst { flex: 1; }
+.opskrift-knap svg { transition: transform 0.15s; }
+.opskrift-knap[aria-expanded="true"] svg { transform: rotate(90deg); }
+.opskrift-indhold {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.opskrift-indhold textarea { overflow: hidden; resize: none; }
+
 /* Dit eget billede af en ret */
 .vare-ikon.foto { overflow: hidden; }
 .vare-ikon.foto img {

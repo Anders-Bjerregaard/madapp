@@ -241,10 +241,31 @@ export function retFelter(ret) {
     visning, tilfoej, valg, fil, billedfejl);
 
   const noter = h('textarea', {
-    id: 'ret-noter', rows: 5, autocapitalize: 'sentences',
+    id: 'ret-noter', rows: 5, autocapitalize: 'sentences', 'aria-label': 'Opskrift',
     placeholder: 'Fx: Brun kødet godt. Lad saucen simre en time. Server med rugbrød.',
   });
   noter.value = ret.noter ?? '';
+
+  // Opskriften ligger gemt bag én knap, så den ikke fylder, før man vil se eller skrive den.
+  const opskrift = h('div', { class: 'opskrift-indhold', id: 'ret-opskrift', hidden: true },
+    noter,
+    h('p', { class: 'hjaelp' }, 'Din egen måde at lave retten på. Du behøver ikke skrive noget.'));
+  const opskriftTekst = h('span', { class: 'opskrift-tekst' });
+  const opskriftKnap = h('button', {
+    type: 'button', class: 'opskrift-knap', 'aria-expanded': 'false', 'aria-controls': 'ret-opskrift',
+    onclick: () => visOpskrift(opskrift.hidden),
+  }, h('span', { 'aria-hidden': 'true' }, '📖'), opskriftTekst, ikon('pil', 20));
+  // Feltet følger tekstens længde, så hele opskriften kan læses uden at rulle inde i feltet.
+  const tilpasHoejde = () => { noter.style.height = 'auto'; noter.style.height = `${noter.scrollHeight + 2}px`; };
+  noter.addEventListener('input', tilpasHoejde);
+  function visOpskrift(aaben) {
+    opskrift.hidden = !aaben;
+    opskriftKnap.setAttribute('aria-expanded', String(aaben));
+    if (aaben) opskriftTekst.textContent = 'Skjul opskriften';
+    else opskriftTekst.textContent = noter.value.trim() ? 'Se opskriften' : 'Skriv opskrift';
+    if (aaben) tilpasHoejde();
+  }
+  visOpskrift(false);
 
   const el = [
     h('div', { class: 'felt' },
@@ -252,10 +273,7 @@ export function retFelter(ret) {
       raekker,
       h('button', { type: 'button', class: 'linkknap', onclick: () => tilfoejRaekke().querySelector('.ing-navn').focus() }, '+ Tilføj ingrediens'),
       h('p', { class: 'hjaelp' }, 'Skriv det, retten skal bruge. Så kan appen se, hvad du har, og hvad der skal købes.')),
-    h('div', { class: 'felt' },
-      h('label', { for: 'ret-noter' }, 'Sådan laver du den'),
-      noter,
-      h('p', { class: 'hjaelp' }, 'Din egen måde at lave retten på. Du behøver ikke skrive noget.')),
+    h('div', { class: 'felt opskrift' }, opskriftKnap, opskrift),
   ];
 
   // Giver { ingredienser, noter, billede } eller null, hvis en mængde mangler (visFejl fortæller hvorfor).

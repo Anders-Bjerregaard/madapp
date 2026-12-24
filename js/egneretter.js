@@ -1,5 +1,5 @@
 // "Dine retter": de retter, du selv laver. Her kan de skrives ind, rettes og slettes
-// uden først at vælge en dag, med ingredienser og din egen fremgangsmåde.
+// uden først at vælge en dag, med ingredienser og din egen opskrift.
 
 import { tilstand, gemRet, fjernRet } from './tilstand.js';
 import { IDEER, billedeFor, skalIngenIngredienser } from './data/retter.js';
@@ -49,7 +49,7 @@ export function aabnEgneRetter(hentDage) {
       retter.length > 0 && viste.length === 0 && h('p', { class: 'hjaelp tom-egne' }, `Ingen af dine retter hedder noget med “${soeg.value.trim()}”.`),
       viste.length > 0 && h('ul', { class: 'kort retliste egneliste' },
         viste.map((ret) => h('li', null, retRaekke({ ...ret, ikon: billedeFor(ret.navn) },
-          [undertekst(ret), ret.noter && 'med din fremgangsmåde'].filter(Boolean).join(' · '), () => aabn(ret))))),
+          [undertekst(ret), ret.noter && 'med opskrift'].filter(Boolean).join(' · '), () => aabn(ret))))),
     ].filter(Boolean));
   }
 
