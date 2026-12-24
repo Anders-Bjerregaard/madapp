@@ -321,6 +321,14 @@ main {
   scrollbar-width: none;
 }
 .chips::-webkit-scrollbar { display: none; }
+/* Idéerne til retter: først landene, så slagsen lidt mindre lige under */
+.chips.lande { padding-bottom: 8px; }
+.chips.slags .chip {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+.antal-retter { font-weight: 400; }
 .chip {
   flex: none;
   min-height: 44px;
@@ -1204,7 +1212,7 @@ select {
 .personraekke .taeller { flex: none; gap: 2px; }
 .personraekke .rund { width: 46px; height: 46px; font-size: 24px; }
 .personraekke .taeller-tal { flex: none; min-width: 96px; }
-/* "Hvor mange spiser?" der, hvor man vælger aftensmad */
+/* "Hvor mange?" der, hvor man vælger aftensmad */
 .personvalg {
   margin-bottom: 18px;
   padding: 8px 8px 8px 16px;

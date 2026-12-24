@@ -5,7 +5,7 @@ import {
   tilstand, saetPlan, rydPlan, huskRet, fjernRet, saetPersoner, gemVare, fjernVare, slagsFor, stedFor, stedTekst, billedeAf,
   gemIndkoeb, fjernIndkoeb,
 } from './tilstand.js';
-import { IDEER, GRUPPENAVNE, billedeFor, fotoFor, skalIngenIngredienser, opskriftFor } from './data/retter.js';
+import { IDEER, GRUPPENAVNE, LANDENAVNE, billedeFor, fotoFor, skalIngenIngredienser, opskriftFor } from './data/retter.js';
 import { ENHEDER, visTal, laesTal, afrund, visMaengde } from './data/enheder.js';
 import { medStatus } from './holdbarhed.js';
 import { fordel } from './lager.js';
@@ -63,7 +63,7 @@ async function huskPersoner(personer) {
   if (personer !== tilstand.personer) await saetPersoner(personer);
 }
 
-// "Hvor mange spiser?" i de ark, hvor man vælger aftensmad. Antallet kan skifte fra dag til dag,
+// "Hvor mange?" i de ark, hvor man vælger aftensmad. Antallet kan skifte fra dag til dag,
 // så det vælges her og ikke under Indstillinger. Det starter på det, der blev valgt sidst
 // (eller på dagens antal, når man skifter retten på en dag).
 function personvalg(start = tilstand.personer) {
@@ -73,7 +73,7 @@ function personvalg(start = tilstand.personer) {
     mindre: 'Færre personer', mere: 'Flere personer', vedAendring: (ny) => { antal = ny; },
   });
   return {
-    el: h('div', { class: 'personraekke personvalg' }, h('span', null, 'Hvor mange spiser?'), tal.el),
+    el: h('div', { class: 'personraekke personvalg', role: 'group', 'aria-label': 'Hvor mange spiser med' }, h('span', null, 'Hvor mange?'), tal.el),
     antal: () => antal,
   };
 }
@@ -122,21 +122,30 @@ export function aabnRetvalg(dato) {
   });
 
   const vaelg = (ret) => brugRet(dato, ret, () => ark.luk(), personer.antal());
-  let gruppe = null;   // den valgte gruppe af idéer; null = alle
+  let land = null;     // det valgte køkken (Dansk, Italiensk, Asiatisk …); null = alle lande
+  let gruppe = null;   // den valgte slags ret (Kylling, Fisk …); null = alle slags
 
-  // Idéerne med en række knapper øverst, så man kan nøjes med fx "Kylling" eller "Fisk".
+  // Idéerne med to rækker knapper øverst: først landet, så slagsen.
+  // Så kan man nøjes med fx "Asiatisk", "Fisk" eller "Dansk" + "Supper".
   function ideAfsnit(ideer) {
     if (ideer.length === 0) return null;
-    if (gruppe && !ideer.some((ide) => ide.gruppe === gruppe)) gruppe = null;
-    const knap = (navn, vaerdi) => h('button', {
-      type: 'button', class: 'chip', 'aria-pressed': String(gruppe === vaerdi), onclick: () => { gruppe = vaerdi; tegn(); },
+    if (land && !ideer.some((ide) => ide.land === land)) land = null;
+    const iLandet = land ? ideer.filter((ide) => ide.land === land) : ideer;
+    if (gruppe && !iLandet.some((ide) => ide.gruppe === gruppe)) gruppe = null;
+    const viste = gruppe ? iLandet.filter((ide) => ide.gruppe === gruppe) : iLandet;
+    const knap = (navn, valgt, vedTryk) => h('button', {
+      type: 'button', class: 'chip', 'aria-pressed': String(valgt), onclick: () => { vedTryk(); tegn(); },
     }, navn);
-    const viste = gruppe ? ideer.filter((ide) => ide.gruppe === gruppe) : ideer;
     return h('section', { class: 'retafsnit ideer' },
-      h('h3', null, 'Idéer'),
-      h('div', { class: 'chips', role: 'group', 'aria-label': 'Slags ret' },
-        knap('Alle', null),
-        GRUPPENAVNE.filter((navn) => ideer.some((ide) => ide.gruppe === navn)).map((navn) => knap(navn, navn))),
+      h('h3', null, 'Idéer', h('span', { class: 'antal-retter' }, ` · ${viste.length} ${viste.length === 1 ? 'ret' : 'retter'}`)),
+      h('div', { class: 'chips lande', role: 'group', 'aria-label': 'Land' },
+        knap('Alle lande', land === null, () => { land = null; }),
+        LANDENAVNE.filter((navn) => ideer.some((ide) => ide.land === navn))
+          .map((navn) => knap(navn, land === navn, () => { land = navn; }))),
+      h('div', { class: 'chips slags', role: 'group', 'aria-label': 'Slags ret' },
+        knap('Alle slags', gruppe === null, () => { gruppe = null; }),
+        GRUPPENAVNE.filter((navn) => iLandet.some((ide) => ide.gruppe === navn))
+          .map((navn) => knap(navn, gruppe === navn, () => { gruppe = navn; }))),
       h('ul', { class: 'kort retliste' }, viste.map((ret) => h('li', null, retRaekke(ret, ingredienserKort(ret), () => vaelg(ret))))));
   }
 
@@ -164,7 +173,10 @@ export function aabnRetvalg(dato) {
   function tegn() {
     const tekst = soeg.value.trim();
     const { egne, ideer } = alleRetter();
-    const passer = (ret) => ret.navn.toLowerCase().includes(tekst.toLowerCase());
+    const lille = tekst.toLowerCase();
+    // Skriver man et land ("asiatisk", "indisk"), kommer landets retter også frem.
+    const passer = (ret) => ret.navn.toLowerCase().includes(lille)
+      || (lille.length >= 3 && Boolean(ret.land) && ret.land.toLowerCase().split(' ').some((ord) => ord.startsWith(lille)));
 
     if (tekst) {
       const findes = [...egne, ...ideer].some((ret) => sammeNavn(ret.navn, tekst));
@@ -181,6 +193,7 @@ export function aabnRetvalg(dato) {
     }
 
     const { forslag, inspiration } = forslagNu(4);
+    const rullet = ['lande', 'slags'].map((slags) => liste.querySelector(`.chips.${slags}`)?.scrollLeft ?? 0);
     liste.replaceChildren(...[
       afsnit('Forslag ud fra det, du har', forslag.map((f) => retRaekke(f.ret, f.grund, () => vaelg(f.ret)))),
       inspiration.length > 0 && h('p', { class: 'hjaelp inspiration' },
@@ -188,6 +201,11 @@ export function aabnRetvalg(dato) {
       afsnit('Dine retter', egne.map((ret) => egenRaekke(ret))),
       ideAfsnit(ideer),
     ].filter(Boolean));
+    // Knaprækkerne bliver, hvor de var rullet hen (landet nulstiller rækken med slags).
+    const lande = liste.querySelector('.chips.lande');
+    if (lande) lande.scrollLeft = rullet[0];
+    const slags = liste.querySelector('.chips.slags');
+    if (slags) slags.scrollLeft = slags.querySelector('[aria-pressed="true"]') === slags.firstElementChild ? 0 : rullet[1];
   }
 
   // Egne retter kan fjernes fra listen igen.

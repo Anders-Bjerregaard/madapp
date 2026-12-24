@@ -2,12 +2,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { IDEER, GRUPPENAVNE, billedeFor, opskriftFor } from '../js/data/retter.js';
+import { IDEER, GRUPPENAVNE, LANDENAVNE, RETTER_I_LANDE, billedeFor, opskriftFor } from '../js/data/retter.js';
 import { OPSKRIFTER } from '../js/data/opskrifter.js';
 import { ENHEDER } from '../js/data/enheder.js';
 
 test('hver idé har sit eget navn og id', () => {
-  assert.ok(IDEER.length >= 80, `der er ${IDEER.length} idéer`);
+  assert.ok(IDEER.length >= 160, `der er ${IDEER.length} idéer`);
   assert.equal(new Set(IDEER.map((ide) => ide.id)).size, IDEER.length);
   assert.equal(new Set(IDEER.map((ide) => ide.navn.toLowerCase())).size, IDEER.length);
 });
@@ -119,4 +119,33 @@ test('fotoene er små nok til telefonen og står på listen i sw.js', () => {
     assert.ok(laesFil(new URL(fil, billedmappe)).length < 90_000, `${fil} er for stor`);
   }
   assert.equal([...liste.matchAll(/'([^']+)'/g)].length, billedfiler.length, 'listen nævner ikke filer, der ikke findes');
+});
+
+// --- Landegrupper ---
+
+test('hver ret hører til ét land, appen kender', () => {
+  for (const ide of IDEER) {
+    if (ide.ingredienser.length === 0) assert.equal(ide.land, '', `${ide.navn} hører ikke til noget land`);
+    else assert.ok(LANDENAVNE.includes(ide.land), `${ide.navn}: ${ide.land}`);
+  }
+});
+
+test('landelisten nævner kun retter, der findes, og hver ret kun én gang', () => {
+  const navne = IDEER.map((ide) => ide.navn);
+  for (const navn of RETTER_I_LANDE) assert.ok(navne.includes(navn), `${navn} findes ikke blandt idéerne`);
+  assert.equal(new Set(RETTER_I_LANDE).size, RETTER_I_LANDE.length);
+});
+
+test('landene står med dansk først, og hvert land har retter nok til at være en gruppe', () => {
+  assert.equal(LANDENAVNE[0], 'Dansk');
+  for (const land of ['Italiensk', 'Asiatisk', 'Indisk', 'Mexicansk', 'Tyrkisk og mellemøstlig', 'Græsk', 'Amerikansk', 'Fransk']) {
+    assert.ok(LANDENAVNE.includes(land), land);
+  }
+  for (const land of LANDENAVNE) {
+    const antal = IDEER.filter((ide) => ide.land === land).length;
+    assert.ok(antal >= 3, `${land} har kun ${antal} retter`);
+  }
+  assert.equal(IDEER.find((ide) => ide.navn === 'Frikadeller med kartofler').land, 'Dansk');
+  assert.equal(IDEER.find((ide) => ide.navn === 'Sushi').land, 'Asiatisk');
+  assert.equal(IDEER.find((ide) => ide.navn === 'Dürüm med kebab').land, 'Tyrkisk og mellemøstlig');
 });
