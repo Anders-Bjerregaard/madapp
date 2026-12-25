@@ -29,6 +29,7 @@ const IKONER = {
   flueben: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   soeg: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
   pil: '<path d="m9 6 6 6-6 6"/>',
+  stjerne: '<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
 };
 
 export function ikon(navn, stoerrelse = 26) {

@@ -1,4 +1,5 @@
-// Fanen Indkøb: det, ugens madplan mangler, plus de varer, du selv skriver på.
+// Fanen Indkøb: det, ugens madplan mangler, plus de varer, du selv sætter på:
+// skrevet i feltet, valgt blandt dagligvarerne eller trykket på som favorit.
 // Selve beregningen ligger i indkoebslogik.js.
 
 import {
@@ -13,6 +14,8 @@ import { sammeNavn } from './navne.js';
 import { iDag, plusDage, mandagFor, ugenummer } from './dato.js';
 import { h, ikon, aabnArk, toast, husPladser, glidPaaPlads } from './ui.js';
 import { gaaTil } from './rute.js';
+import { aabnVarevalg, paaListen, skiftPaaListen, stjerneknap } from './varevalg.js';
+import { favoritvarer, erMad } from './varekatalog.js';
 
 const stort = (tekst) => tekst.charAt(0).toUpperCase() + tekst.slice(1);
 let dele;
@@ -35,11 +38,14 @@ export function opret(beholder) {
         await gemIndkoeb({ id: nytId(), slags: 'egen', navn, koebt: false, oprettet: Date.now() });
       },
     }, felt, h('button', { type: 'submit', class: 'knap lille' }, 'Tilføj')),
+    alle: h('button', { type: 'button', class: 'knap sekundaer alle-varer', onclick: () => aabnVarevalg() },
+      ikon('soeg', 22), 'Vælg mellem alle varer'),
+    favoritter: h('section', { class: 'blok favoritblok' }),
     skal: h('section', { class: 'blok' }),
     koebt: h('section', { class: 'blok' }),
     hjemme: h('section', { class: 'blok' }),
   };
-  beholder.append(dele.uger, dele.ny, dele.skal, dele.koebt, dele.hjemme);
+  beholder.append(dele.uger, dele.ny, dele.alle, dele.favoritter, dele.skal, dele.koebt, dele.hjemme);
   lyt(opdater);
   opdater();
 }
@@ -70,9 +76,35 @@ export function opdater() {
   dele.uger.replaceChildren(chip(0, 'Denne uge'), chip(1, `Næste uge (uge ${ugenummer(plusDage(mandagFor(iDag()), 7))})`));
 
   const liste = beregn();
+  tegnFavoritter();
   tegnSkal(liste, mandag);
   tegnKoebt(liste.koebt);
   tegnHjemme(liste.hjemme);
+}
+
+// --- Favoritvarer ---
+
+// De varer, du tit køber, som knapper: ét tryk sætter varen på listen, ét til tager den af.
+function tegnFavoritter() {
+  const favoritter = favoritvarer(tilstand.favoritter);
+  if (favoritter.length === 0) {
+    dele.favoritter.replaceChildren(
+      h('h2', { class: 'blok-titel' }, 'Favoritvarer'),
+      h('p', { class: 'hjaelp' }, 'Tryk på stjernen ved de varer, du tit køber. Så står de her og kan sættes på listen med ét tryk.'));
+    return;
+  }
+  dele.favoritter.replaceChildren(
+    h('div', { class: 'blok-top' },
+      h('h2', { class: 'blok-titel' }, 'Favoritvarer'),
+      h('button', { type: 'button', class: 'linkknap', onclick: () => aabnVarevalg({ afdeling: 'favoritter' }) }, 'Ret favoritter')),
+    h('div', { class: 'favoritter' }, favoritter.map(({ navn }) => {
+      const paa = Boolean(paaListen(navn));
+      return h('button', {
+        type: 'button', class: 'chip favorit', 'aria-pressed': String(paa),
+        'aria-label': paa ? `${navn} står på listen. Tryk for at tage den af` : `Sæt ${navn} på listen`,
+        onclick: () => skiftPaaListen(navn),
+      }, paa ? ikon('flueben', 18) : ikon('plus', 18), navn);
+    })));
 }
 
 // --- Skal købes ---
@@ -85,8 +117,8 @@ function tegnSkal(liste, mandag) {
       h('div', { class: 'tom-ikon' }, ikon('kurv', 56)),
       h('h2', null, liste.koebt.length > 0 ? 'Alt er købt' : 'Der er ikke noget at købe'),
       h('p', null, harPlan
-        ? 'Du har det, madplanen skal bruge. Du kan stadig skrive varer på selv.'
-        : 'Sæt retter på madplanen, så kommer det, der mangler, på listen. Du kan også skrive varer på selv.'),
+        ? 'Du har det, madplanen skal bruge. Du kan stadig sætte varer på selv.'
+        : 'Sæt retter på madplanen, så kommer det, der mangler, på listen. Du kan også sætte varer på selv.'),
       !harPlan && h('button', { type: 'button', class: 'knap sekundaer lille', onclick: () => gaaTil('madplan', { dato: mandag < iDag() ? iDag() : mandag }) }, 'Gå til Madplan')));
     return;
   }
@@ -135,6 +167,7 @@ function egenRaekke(post) {
   return h('li', { class: 'indkoeb-raekke', 'data-id': post.id },
     kryds(post.navn, false, () => gemIndkoeb({ ...post, koebt: true, koebtTid: Date.now() })),
     h('span', { class: 'ind-tekst' }, h('span', { class: 'vare-navn' }, post.navn)),
+    stjerneknap(post.navn),
     h('button', {
       type: 'button', class: 'fjern-ret', 'aria-label': `Fjern ${post.navn} fra listen`,
       onclick: async () => {
@@ -162,8 +195,8 @@ function tegnKoebt(koebt) {
       kryds(navn, true, fortryd),
       h('span', { class: 'ind-tekst' },
         h('span', { class: 'vare-navn' }, navn, ' ', post.maengde != null && h('span', { class: 'ind-maengde' }, visMaengde(post.maengde, post.enhed)))),
-      fryser && h('button', { type: 'button', class: 'plads', 'aria-label': `Læg ${navn} i fryseren`, onclick: () => laegPaaPlads(post, 'fryser') }, ikon('snefnug', 22)),
-      koeleskab && h('button', { type: 'button', class: 'plads koel', 'aria-label': `Læg ${navn} i køleskabet`, onclick: () => laegPaaPlads(post, 'koeleskab') }, ikon('koeleskab', 22)));
+      fryser && erMad(post.navn) && h('button', { type: 'button', class: 'plads', 'aria-label': `Læg ${navn} i fryseren`, onclick: () => laegPaaPlads(post, 'fryser') }, ikon('snefnug', 22)),
+      koeleskab && erMad(post.navn) && h('button', { type: 'button', class: 'plads koel', 'aria-label': `Læg ${navn} i køleskabet`, onclick: () => laegPaaPlads(post, 'koeleskab') }, ikon('koeleskab', 22)));
   });
 
   dele.koebt.replaceChildren(
@@ -171,7 +204,9 @@ function tegnKoebt(koebt) {
       h('h2', { class: 'blok-titel' }, `Købt (${koebt.length})`),
       h('button', { type: 'button', class: 'linkknap', onclick: rydKoebte }, 'Ryd købte')),
     h('ul', { class: 'kort indkoebsliste' }, raekker),
-    h('p', { class: 'hjaelp inspiration' }, 'Tryk på snefnugget eller køleskabet for at lægge en vare på plads. Købte varer forsvinder selv, når ugen er slut.'));
+    h('p', { class: 'hjaelp inspiration' }, koebt.some((post) => erMad(post.navn))
+      ? 'Tryk på snefnugget eller køleskabet for at lægge en vare på plads. Købte varer forsvinder selv, når ugen er slut.'
+      : 'Købte varer forsvinder selv efter et par dage.'));
 }
 
 // Rydder de købte varer af skærmen. Egne varer fjernes helt. Afkrydsninger fra madplanen

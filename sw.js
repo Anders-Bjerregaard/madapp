@@ -4,7 +4,7 @@
 // svarer nettet ikke inden for et par sekunder, bruges den gemte udgave.
 // Dine data berøres ikke af dette; de ligger i telefonens database.
 
-const LAGER = 'madapp-filer-v15';
+const LAGER = 'madapp-filer-v16';
 // Fotos af retterne ligger for sig, så de ikke skal hentes igen, hver gang appen opdateres.
 const BILLEDLAGER = 'madapp-billeder-v1';
 
@@ -47,10 +47,13 @@ const FILER = [
   'js/vareark.js',
   'js/vejledning.js',
   'js/varer.js',
+  'js/varekatalog.js',
+  'js/varevalg.js',
   'js/data/enheder.js',
   'js/data/firebase.js',
   'js/data/frysetyper.js',
   'js/data/ikoner.js',
+  'js/data/dagligvarer.js',
   'js/data/koeleskab.js',
   'js/data/opskrifter.js',
   'js/data/retbilleder.js',

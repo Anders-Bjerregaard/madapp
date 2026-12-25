@@ -1450,6 +1450,72 @@ select {
   flex: none;
   width: auto;
 }
+/* Knappen til alle dagligvarerne og favoritvarerne */
+.alle-varer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.favoritblok { margin-top: 22px; }
+.favoritblok .hjaelp { margin: 0 4px; }
+.favoritter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip.favorit {
+  min-height: 48px;
+  gap: 6px;
+  padding: 0 16px 0 12px;
+}
+.chip.favorit svg { flex: none; color: var(--accent); }
+.chip.favorit[aria-pressed="true"] svg { color: inherit; }
+.stjerne {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--pladsholder);
+  transition: transform 0.12s;
+}
+.stjerne[aria-pressed="true"] { color: var(--snart-stribe); }
+.stjerne[aria-pressed="true"] svg { fill: currentColor; }
+.stjerne:active { transform: scale(0.86); }
+.indkoeb-raekke .stjerne { margin-right: -6px; }
+
+/* Arket med alle varerne */
+.chips.afdelinger { margin-bottom: 6px; }
+.chips[hidden] { display: none; }
+.chips.afdelinger .chip { gap: 6px; }
+.varevalg-liste { overflow: hidden; }
+.varevalg-liste li + li { border-top: 1px solid var(--linje); }
+.vare-valg {
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+}
+.vare-valg-knap {
+  flex: 1;
+  min-width: 0;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 6px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.vare-valg-knap:active { background: var(--felt); }
+.vare-valg-knap .vare-navn { font-size: 17px; font-weight: 500; }
+.vare-valg-knap[aria-pressed="true"] .vare-navn { font-weight: 700; }
+.tom-favorit { margin: 4px 4px 18px; }
+
 .indkoebsliste { overflow: hidden; }
 .indkoebsliste li + li { border-top: 1px solid var(--linje); }
 .indkoeb-raekke {

@@ -9,6 +9,7 @@ import { sammeNavn } from './navne.js';
 import { foraeldede } from './indkoebslogik.js';
 import { iDag } from './dato.js';
 import { STANDARD_PERSONER } from './personer.js';
+import { medFavorit } from './varekatalog.js';
 
 export const tilstand = {
   varer: [],
@@ -19,6 +20,7 @@ export const tilstand = {
   personer: STANDARD_PERSONER,   // så mange blev der sidst valgt aftensmad til
   guide: { indkoebSet: false },   // hvor langt man er i vejledningen (gælder kun denne enhed)
   indkoeb: [],         // indkøbslistens gemte poster: egne varer og afkrydsninger (se indkoebslogik.js)
+  favoritter: [],      // favoritvarer til indkøbslisten: navne, fx ['Mælk', 'Toiletpapir']
   rettelser: [],       // dine rettelser af, hvad der er samme vare: [{ ingrediens, vare, ens }]
   frysetider: {},      // brugerens rettelser pr. type: { hjortevildt: 12 }
   stregkoder: {},      // det, appen husker om scannede varer: { '5701234…': { navn, enhed, … } }
@@ -104,6 +106,7 @@ export async function indlaes() {
   tilstand.personer = gemt.personer ?? STANDARD_PERSONER;
   tilstand.guide = { indkoebSet: false, ...gemt.guide };
   tilstand.rettelser = gemt.rettelser ?? [];
+  tilstand.favoritter = gemt.favoritter ?? [];
   // Afkrydsninger fra en indkøbstur for flere dage siden ryddes væk.
   const indkoeb = alleIndkoeb.filter(findes);
   const gamle = foraeldede(indkoeb, Date.now(), iDag());
@@ -306,6 +309,13 @@ export async function fjernIndkoeb(id) {
   tilstand.indkoeb = tilstand.indkoeb.filter((p) => p.id !== id);
   meld();
   return post;
+}
+
+// Gør en vare til favorit (til = true) eller tager den af favoritterne. Deles med de andre enheder.
+export async function saetFavorit(navn, til) {
+  tilstand.favoritter = medFavorit(tilstand.favoritter, navn, til);
+  meld();
+  await gemDelt('indstillinger', { id: 'favoritter', vaerdi: tilstand.favoritter });
 }
 
 // Husker, at to navne er (eller ikke er) samme vare. En ny rettelse for samme par erstatter den gamle.
