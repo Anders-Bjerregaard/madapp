@@ -70,6 +70,7 @@ export function ugensVarer({ plan, varer, iDag, fra, til, rettelser = [] }) {
 //   til:    den viste uges søndag; kun afkrydsninger fra den uge tæller
 // Svar:
 //   skalKoebes  varer fra madplanen, der mangler, minus det, der allerede er krydset af
+//               (maengde er det, der skal købes; stk. er rundet op til hele)
 //   egne        egne varer, der ikke er købt endnu
 //   koebt       det, der er krydset af og ikke ryddet væk (nyeste først)
 //   hjemme      varer fra madplanen, som helt eller delvist ligger hjemme
@@ -84,7 +85,8 @@ export function lavListe({ uge, poster, til }) {
       .filter((post) => post.noegle === vare.noegle)
       .reduce((sum, post) => sum + (omregn(post.maengde, post.enhed, vare.enhed) ?? 0), 0);
     const rest = afrund(vare.mangler - alleredeKoebt);
-    if (rest > 0) skalKoebes.push({ ...vare, maengde: rest });
+    // Man kan ikke købe et halvt løg: stk. rundes op til et helt antal.
+    if (rest > 0) skalKoebes.push({ ...vare, maengde: vare.enhed === 'stk' ? Math.ceil(rest - 0.0001) : rest });
   }
   skalKoebes.sort((a, b) => a.navn.localeCompare(b.navn, 'da'));
 
@@ -104,6 +106,50 @@ export function foraeldede(poster, nu, iDag, dage = 3) {
   return poster.filter((post) => (post.slags === 'koebt'
     ? post.til < iDag
     : post.koebt && (post.koebtTid ?? 0) < graense));
+}
+
+// Retter fra tidligere på ugen, der ikke er markeret som lavet, regnes for spist: det, der blev
+// købt til dem, skal ikke tælle som købt til en senere ret. Posterne ændres ikke; svaret er
+// en kopi af listen, hvor de brugte afkrydsninger er gjort mindre eller taget ud.
+//   mandag: ugens mandag; iDag: dagen i dag
+export function efterSpiste(poster, plan, mandag, iDag) {
+  const spist = Object.values(plan)
+    .filter((dag) => !dag.lavet && dag.id >= mandag && dag.id < iDag)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  let nu = poster;
+  for (const dag of spist) {
+    const rettet = brugteAfkrydsninger(nu, dag);
+    if (rettet.length === 0) continue;
+    nu = nu
+      .map((post) => {
+        const ny = rettet.find((r) => r.post.id === post.id);
+        return ny ? { ...post, maengde: ny.maengde } : post;
+      })
+      .filter((post) => post.slags !== 'koebt' || post.maengde > 0);
+  }
+  return nu;
+}
+
+// Når en ny vare lægges i fryser eller køleskab, er det, der var krydset af som købt, kommet
+// på plads. Ellers ville den tælle to gange: både som købt og som noget, der ligger hjemme.
+// Svarer med de afkrydsninger, der skal rettes: { post, maengde } (0 = fjern posten).
+// Kan mængderne ikke sammenlignes (stk. og gram), regnes hele afkrydsningen for lagt på plads.
+export function lagtPaaPlads(poster, vare, iDag, passerNavn = passer) {
+  const rettet = [];
+  let rest = vare.maengde;
+  for (const post of poster) {
+    if (post.slags !== 'koebt' || post.til < iDag || !passerNavn(post.navn, vare.navn)) continue;
+    const kanDaekke = omregn(rest, vare.enhed, post.enhed);
+    if (kanDaekke === null) {
+      rettet.push({ post, maengde: 0 });
+      continue;
+    }
+    const tages = Math.min(post.maengde, kanDaekke);
+    if (tages <= 0) continue;
+    rest = afrund(rest - omregn(tages, post.enhed, vare.enhed));
+    rettet.push({ post, maengde: afrund(post.maengde - tages) });
+  }
+  return rettet;
 }
 
 // Når en ret er lavet, er det, der blev købt til den, brugt. Svarer med de afkrydsninger,

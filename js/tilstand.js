@@ -136,6 +136,7 @@ export async function gemVare(nyVare) {
     await gemIndstilling('sidstSted', vare.stedId);
   }
   meld();
+  return vare;
 }
 
 // Fjerner varen og giver den tilbage, så handlingen kan fortrydes med gemVare.
@@ -350,9 +351,9 @@ export async function saetFrysetid(typeId, maaneder) {
   const ny = { ...tilstand.frysetider };
   if (maaneder == null) delete ny[typeId];
   else ny[typeId] = maaneder;
-  await gemDelt('indstillinger', { id: 'frysetider', vaerdi: ny });
-  tilstand.frysetider = ny;
+  tilstand.frysetider = ny;   // før der ventes, så to rettelser lige efter hinanden begge kommer med
   meld();
+  await gemDelt('indstillinger', { id: 'frysetider', vaerdi: ny });
 }
 
 export async function noterEksport(dato) {

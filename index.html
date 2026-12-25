@@ -38,6 +38,15 @@
 
   <nav class="faner" aria-label="Faner"><div id="faner" class="faner-indre"></div></nav>
 
+  <script>
+    // En ældre telefon kan ikke vise appens vinduer. Sig det, i stedet for at intet sker.
+    if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) {
+      window.madappForGammel = true;   // så starter js/app.js ikke
+      document.getElementById('indhold').innerHTML = '<div class="tom"><h2>Telefonen skal opdateres</h2>'
+        + '<p>Appen kr\u00e6ver iOS 15.4 eller nyere. Opdat\u00e9r under Indstillinger, Generelt, Softwareopdatering.</p></div>';
+    }
+  </script>
+
   <noscript><p class="tom">Appen kræver JavaScript.</p></noscript>
   <script type="module" src="js/app.js"></script>
 </body>

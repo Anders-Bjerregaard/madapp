@@ -65,13 +65,14 @@ export function aabnScanner({ formater = VAREKODER, titel = 'Scan stregkode', hj
     (async () => {
       let laeser;
       try {
-        [stroem, laeser] = await Promise.all([
-          navigator.mediaDevices.getUserMedia({
-            audio: false,
-            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          }),
-          hentLaeser(formater),
-        ]);
+        // Læseren hentes imens. Kameraet gemmes for sig, så det kan slukkes, selv om læseren fejler.
+        const laeserKlar = hentLaeser(formater);
+        laeserKlar.catch(() => {});
+        stroem = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        });
+        laeser = await laeserKlar;
       } catch (fejl) {
         stroem?.getTracks().forEach((spor) => spor.stop());
         status.textContent = kameraFejl(fejl);

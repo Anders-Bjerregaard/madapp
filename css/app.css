@@ -425,6 +425,34 @@ main {
   font-weight: 600;
   color: var(--daempet);
 }
+/* Beskeden om at lægge appen på hjemmeskærmen (kun i Safari på iPhone og iPad) */
+.install { margin-bottom: 18px; }
+.install[hidden] { display: none; }
+.install-kort {
+  width: 100%;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 14px;
+  border: 1.5px solid var(--accent-lys);
+  text-align: left;
+  color: var(--tekst);
+}
+.install-kort:active { background: var(--felt); }
+.install-kort > svg { flex: none; color: var(--daempet); }
+.install-kort .vare-navn { font-size: 16px; }
+.install-ikon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--accent-flade);
+  color: var(--accent-moerk);
+}
+
 .hjem-bund {
   display: flex;
   flex-direction: column;
@@ -792,6 +820,7 @@ dialog {
   border: 0;
   padding: 0;
 }
+dialog:focus { outline: none; }
 dialog::backdrop {
   background: var(--daekke);
   animation: toning 0.25s ease-out;
@@ -815,7 +844,10 @@ dialog::backdrop {
   animation: ark-op 0.36s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 .ark.hoej { height: calc(100dvh - env(safe-area-inset-top) - 20px); }
-.ark.lukker { animation: ark-ned 0.24s ease-in forwards; }
+.ark.lukker {
+  animation: ark-ned 0.24s ease-in forwards;
+  pointer-events: none;   /* et ark på vej væk skal ikke kunne trykkes på */
+}
 .ark.traekkes { animation: none; }
 
 .ark-greb {

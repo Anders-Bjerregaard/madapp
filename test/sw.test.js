@@ -29,3 +29,9 @@ test('listen i sw.js nævner ikke filer, der ikke findes', () => {
   const naevnt = [...liste.matchAll(/'([^']+)'/g)].map((m) => m[1]).filter((fil) => fil !== './');
   for (const fil of naevnt) assert.doesNotThrow(() => readFileSync(new URL(fil, rod)), `${fil} findes ikke`);
 });
+
+test('udgaven i sw.js passer til appens filer', async () => {
+  const { fingeraftryk, udgaveI } = await import('../tools/udgave.mjs');
+  assert.equal(udgaveI(sw), fingeraftryk(rodSti, sw),
+    'En fil er ændret, uden at udgaven er skrevet på ny. Kør: node tools/udgave.mjs');
+});

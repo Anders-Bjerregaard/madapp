@@ -9,7 +9,8 @@ import { aabnIndstillinger } from './indstillinger.js';
 import { saetNavigator } from './rute.js';
 import * as synk from './synk.js';
 import { iDag, visLangDato } from './dato.js';
-import { h, ikon } from './ui.js';
+import { h, ikon, toast } from './ui.js';
+import { vedGemmefejl } from './db.js';
 import { startTema } from './tema.js';
 
 const FANER = [
@@ -51,6 +52,12 @@ function visFane(id, valg) {
 
 async function start() {
   startTema();
+  if (window.madappForGammel) return;   // telefonen er for gammel; index.html har skrevet hvorfor
+  // Kan noget ikke gemmes (det sker sjældent), skal det ikke ske i stilhed.
+  vedGemmefejl((fejl) => {
+    console.error('Kunne ikke gemme:', fejl);
+    toast('Det kunne ikke gemmes. Luk appen helt, og åbn den igen.');
+  });
   document.getElementById('aabn-indstillinger').append(ikon('tandhjul'));
 
   try {
@@ -91,9 +98,34 @@ async function start() {
   }
 }
 
-// Gør appen brugbar uden net.
+// Gør appen brugbar uden net. Appen åbner altid fra de gemte filer, så den er hurtig, også med
+// dårligt net. En ny udgave hentes i baggrunden og tages i brug, når det ikke forstyrrer:
+// straks, hvis appen lige er åbnet og ikke er rørt endnu, ellers når den lægges væk.
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch((fejl) => console.warn('Offline-støtte kunne ikke slås til:', fejl));
+  const havdeUdgave = Boolean(navigator.serviceWorker.controller);
+  let roert = false;
+  let nyKlar = false;
+  let genindlaest = false;
+  const tagIBrug = () => {
+    if (!nyKlar || genindlaest || (roert && !document.hidden)) return;
+    genindlaest = true;
+    location.reload();
+  };
+  for (const slags of ['pointerdown', 'keydown']) {
+    addEventListener(slags, () => { roert = true; }, { once: true, capture: true });
+  }
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!havdeUdgave) return;   // første gang appen åbnes, er der ikke noget at skifte fra
+    nyKlar = true;
+    tagIBrug();
+  });
+  document.addEventListener('visibilitychange', tagIBrug);
+  navigator.serviceWorker.register('sw.js')
+    .then((registrering) => {
+      // Se efter en ny udgave, hver gang appen kommer frem igen.
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) registrering.update().catch(() => {}); });
+    })
+    .catch((fejl) => console.warn('Offline-støtte kunne ikke slås til:', fejl));
 }
 
 start();

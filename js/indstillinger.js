@@ -257,6 +257,12 @@ async function gemKopi(bagefter) {
   toast('Kopien er gemt');
 }
 
+// "Kopien fra 31. dec. 2026" – dagen, som den var her, da kopien blev gemt.
+function kopiDato(kopi) {
+  const gemt = new Date(kopi.eksporteret ?? '');
+  return Number.isNaN(gemt.getTime()) ? 'Kopien' : `Kopien fra ${visDato(iDag(gemt))}`;
+}
+
 async function indlaesKopi(fil, bagefter) {
   let kopi;
   try {
@@ -269,7 +275,7 @@ async function indlaesKopi(fil, bagefter) {
   const antal = (kopi.data.varer ?? []).length;
   const ja = await bekraeft({
     titel: 'Indlæs kopien?',
-    tekst: `Kopien er fra ${visDato(kopi.eksporteret.slice(0, 10))} og har ${antal} ${antal === 1 ? 'vare' : 'varer'}. Den erstatter alt, der ligger i appen nu.`,
+    tekst: `${kopiDato(kopi)} har ${antal} ${antal === 1 ? 'vare' : 'varer'}. Den erstatter alt, der ligger i appen nu.`,
     ja: 'Indlæs',
   });
   if (!ja) return;

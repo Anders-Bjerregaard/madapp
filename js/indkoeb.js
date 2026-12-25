@@ -7,12 +7,12 @@ import {
   gemIndkoeb, fjernIndkoeb, saetRettelse, fjernRettelse, saetGuide,
 } from './tilstand.js';
 import { medStatus } from './holdbarhed.js';
-import { ugensVarer, lavListe } from './indkoebslogik.js';
+import { ugensVarer, lavListe, efterSpiste } from './indkoebslogik.js';
 import { gaetType } from './frysetid.js';
 import { visMaengde } from './data/enheder.js';
 import { sammeNavn } from './navne.js';
 import { iDag, plusDage, mandagFor, ugenummer } from './dato.js';
-import { h, ikon, aabnArk, toast, husPladser, glidPaaPlads } from './ui.js';
+import { h, ikon, aabnArk, toast, husPladser, glidPaaPlads, enAdGangen } from './ui.js';
 import { gaaTil } from './rute.js';
 import { aabnVarevalg, paaListen, skiftPaaListen, stjerneknap } from './varevalg.js';
 import { favoritvarer, erMad } from './varekatalog.js';
@@ -59,7 +59,7 @@ function beregn() {
   const { fra, til } = periode();
   const varer = medStatus(tilstand.varer, slagsFor, iDag(), tilstand.frysetider).map(({ vare }) => vare);
   const uge = ugensVarer({ plan: tilstand.plan, varer, iDag: iDag(), fra, til, rettelser: tilstand.rettelser });
-  return lavListe({ uge, poster: tilstand.indkoeb, til });
+  return lavListe({ uge, poster: efterSpiste(tilstand.indkoeb, tilstand.plan, mandagFor(iDag()), iDag()), til });
 }
 
 // Kaldes, når fanen vælges.
@@ -154,10 +154,10 @@ function planNote(vare) {
 function planRaekke(vare) {
   const navn = stort(vare.navn);
   return h('li', { class: 'indkoeb-raekke', 'data-id': vare.noegle },
-    kryds(navn, false, () => gemIndkoeb({
+    kryds(navn, false, () => enAdGangen(`kryds:${vare.noegle}`, () => gemIndkoeb({
       id: nytId(), slags: 'koebt', noegle: vare.noegle, navn: vare.navn, maengde: vare.maengde, enhed: vare.enhed,
       koebt: true, koebtTid: Date.now(), til: periode().til,
-    })),
+    }))),
     h('button', { type: 'button', class: 'ind-tekst', onclick: () => aabnParring(vare) },
       h('span', { class: 'vare-navn' }, navn, ' ', h('span', { class: 'ind-maengde' }, visMaengde(vare.maengde, vare.enhed))),
       h('span', { class: 'vare-detalje' }, planNote(vare))));
@@ -165,7 +165,7 @@ function planRaekke(vare) {
 
 function egenRaekke(post) {
   return h('li', { class: 'indkoeb-raekke', 'data-id': post.id },
-    kryds(post.navn, false, () => gemIndkoeb({ ...post, koebt: true, koebtTid: Date.now() })),
+    kryds(post.navn, false, () => enAdGangen(`kryds:${post.id}`, () => gemIndkoeb({ ...post, koebt: true, koebtTid: Date.now() }))),
     h('span', { class: 'ind-tekst' }, h('span', { class: 'vare-navn' }, post.navn)),
     stjerneknap(post.navn),
     h('button', {
@@ -223,18 +223,20 @@ async function rydKoebte() {
 }
 
 // Lægger en købt vare i fryseren eller køleskabet med ét tryk.
-async function laegPaaPlads(post, slags) {
-  const sted = tilstand.steder.find((s) => s.id === tilstand.sidstSted && s.slags === slags)
-    ?? tilstand.steder.find((s) => s.slags === slags);
-  if (!sted) return;
-  const navn = stort(post.navn);
-  const vare = await gemVare({
-    id: nytId(), navn, maengde: post.maengde ?? 1, enhed: post.enhed ?? 'stk',
-    frosset: iDag(), type: gaetType(navn), maaneder: null, holdbar: null, stedId: sted.id,
-  });
-  const fjernet = await fjernIndkoeb(post.id);
-  toast(`${navn} er lagt i ${stedTekst(sted)}`, {
-    fortryd: async () => { await fjernVare(vare.id); if (fjernet) await gemIndkoeb(fjernet); },
+function laegPaaPlads(post, slags) {
+  return enAdGangen(`plads:${post.id}`, async () => {
+    const sted = tilstand.steder.find((s) => s.id === tilstand.sidstSted && s.slags === slags)
+      ?? tilstand.steder.find((s) => s.slags === slags);
+    if (!sted) return;
+    const navn = stort(post.navn);
+    const vare = await gemVare({
+      id: nytId(), navn, maengde: post.maengde ?? 1, enhed: post.enhed ?? 'stk',
+      frosset: iDag(), type: gaetType(navn), maaneder: null, holdbar: null, stedId: sted.id,
+    });
+    const fjernet = await fjernIndkoeb(post.id);
+    toast(`${navn} er lagt i ${stedTekst(sted)}`, {
+      fortryd: async () => { await fjernVare(vare.id); if (fjernet) await gemIndkoeb(fjernet); },
+    });
   });
 }
 

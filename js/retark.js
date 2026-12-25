@@ -13,7 +13,7 @@ import { sammeNavn } from './navne.js';
 import { medRettelser, brugteAfkrydsninger } from './indkoebslogik.js';
 import { findForslag, udenForslag } from './forslag.js';
 import { iDag, visUgedag, visKortDato, dagIMaaned } from './dato.js';
-import { h, ikon, aabnArk, bekraeft, toast, taeller } from './ui.js';
+import { h, ikon, aabnArk, bekraeft, toast, taeller, enAdGangen } from './ui.js';
 import { lilleBillede } from './billede.js';
 import { STANDARD_PERSONER, FLEST_PERSONER, omregn, omregnMaengde, visPersoner } from './personer.js';
 
@@ -46,16 +46,18 @@ export function forslagNu(hoejst = 4, undtagen = []) {
 // Sætter en ret fra listen på en dag og husker den under "Dine retter".
 // "luk" lukker det ark, retten blev valgt i, før beskeden vises.
 // Mængderne regnes om til det antal personer, der er valgt i arket (ellers det, der blev valgt sidst).
-export async function brugRet(dato, ret, luk = () => {}, personer = tilstand.personer) {
-  const fra = ret.personer ?? STANDARD_PERSONER;
-  await saetPlan(dato, {
-    navn: ret.navn, ingredienser: omregn(kopi(ret.ingredienser), fra, personer),
-    noter: ret.noter || opskriftFor(ret.navn), personer,
+export function brugRet(dato, ret, luk = () => {}, personer = tilstand.personer) {
+  return enAdGangen(`ret:${dato}`, async () => {
+    const fra = ret.personer ?? STANDARD_PERSONER;
+    await saetPlan(dato, {
+      navn: ret.navn, ingredienser: omregn(kopi(ret.ingredienser), fra, personer),
+      noter: ret.noter || opskriftFor(ret.navn), personer,
+    });
+    await huskPersoner(personer);
+    if (!ret.egen) await huskRet(ret.navn, ret.ingredienser, ret.noter, undefined, fra);
+    luk();
+    toast(`${ret.navn} er sat på ${visUgedag(dato)}`);
   });
-  await huskPersoner(personer);
-  if (!ret.egen) await huskRet(ret.navn, ret.ingredienser, ret.noter, undefined, fra);
-  luk();
-  toast(`${ret.navn} er sat på ${visUgedag(dato)}`);
 }
 
 // Antallet fra sidste valg er udgangspunktet næste gang, man vælger aftensmad.
@@ -504,7 +506,11 @@ export async function fjernFraDag(dato) {
 
 // --- Lavet: spørg, før noget trækkes fra ---
 
-export async function markerLavet(dato) {
+export function markerLavet(dato) {
+  return enAdGangen(`lavet:${dato}`, () => spoergOmLavet(dato));
+}
+
+async function spoergOmLavet(dato) {
   const dag = tilstand.plan[dato];
   if (!dag || dag.lavet) return;
   const varer = varerMedStatus().map(({ vare }) => vare);
@@ -523,17 +529,27 @@ export async function markerLavet(dato) {
     for (const vare of linje.uklare) if (!traek.has(vare.id)) traek.set(vare.id, { vare, maengde: vare.maengde, hele: true });
   }
 
-  const erLavet = async () => {
+  // Markerer retten som lavet. Svarer med en funktion, der fortryder det hele igen.
+  let faerdig = false;
+  const erLavet = async (trukket = []) => {
+    if (faerdig) return null;   // et dobbelttryk må ikke trække fra to gange
+    faerdig = true;
     // Det, der blev købt til retten, er nu brugt og skal ikke tælle med på indkøbslisten mere.
-    for (const { post, maengde } of brugteAfkrydsninger(tilstand.indkoeb, dag)) {
+    const koebt = brugteAfkrydsninger(tilstand.indkoeb, dag);
+    for (const { post, maengde } of koebt) {
       if (maengde <= 0) await fjernIndkoeb(post.id);
       else await gemIndkoeb({ ...post, maengde });
     }
     await saetPlan(dato, { ...dag, lavet: true });
+    return async () => {
+      for (const vare of trukket) await gemVare(vare);
+      for (const { post } of koebt) await gemIndkoeb(post);
+      await saetPlan(dato, { ...dag, lavet: false });
+    };
   };
   if (traek.size === 0) {
-    await erLavet();
-    toast(`${dag.navn} er lavet`, { fortryd: () => saetPlan(dato, { ...dag, lavet: false }) });
+    const fortryd = await erLavet();
+    toast(`${dag.navn} er lavet`, { fortryd });
     return;
   }
 
@@ -548,16 +564,18 @@ export async function markerLavet(dato) {
   });
 
   const traekFra = async () => {
+    if (faerdig) return;
     const valgte = valg.filter((v) => v.tjek.checked).map((v) => v.post);
+    const fortryd = await erLavet(valgte.map(({ vare }) => vare));
+    if (!fortryd) return;
     for (const { vare, maengde } of valgte) {
       const rest = afrund(vare.maengde - maengde);
       if (rest <= 0) await fjernVare(vare.id);
       else await gemVare({ ...vare, maengde: rest });
     }
-    await erLavet();
     ark.luk();
     const antal = valgte.length === 1 ? '1 vare' : `${valgte.length} varer`;
-    toast(valgte.length > 0 ? `${dag.navn} er lavet. ${antal} er trukket fra.` : `${dag.navn} er lavet`);
+    toast(valgte.length > 0 ? `${dag.navn} er lavet. ${antal} er trukket fra.` : `${dag.navn} er lavet`, { fortryd });
   };
 
   const ark = aabnArk({
@@ -569,7 +587,12 @@ export async function markerLavet(dato) {
         h('button', { type: 'button', class: 'knap', onclick: traekFra }, 'Træk fra'),
         h('button', {
           type: 'button', class: 'knap sekundaer',
-          onclick: async () => { await erLavet(); ark.luk(); toast(`${dag.navn} er lavet. Intet er trukket fra.`); },
+          onclick: async () => {
+            const fortryd = await erLavet();
+            if (!fortryd) return;
+            ark.luk();
+            toast(`${dag.navn} er lavet. Intet er trukket fra.`, { fortryd });
+          },
         }, 'Nej, lad dem ligge')),
     ],
   });

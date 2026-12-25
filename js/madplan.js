@@ -13,6 +13,7 @@ import { aabnEgneRetter, aabnEgenRet } from './egneretter.js';
 
 let dele;
 let mandag = mandagFor(iDag());   // den uge, der vises
+let denneUgeSidst = mandag;        // "denne uge", sidst skærmen blev tegnet
 
 export function opret(beholder) {
   dele = {
@@ -36,6 +37,12 @@ const ugensDage = () => Array.from({ length: 7 }, (_, nr) => plusDage(mandag, nr
 
 export function opdater() {
   if (!dele) return;
+  // Er det blevet en ny uge, mens appen lå åben på "denne uge", så følg med.
+  const denneUge = mandagFor(iDag());
+  if (denneUge !== denneUgeSidst) {
+    if (mandag === denneUgeSidst) mandag = denneUge;
+    denneUgeSidst = denneUge;
+  }
   const dage = ugensDage();
   tegnUge(dage);
 

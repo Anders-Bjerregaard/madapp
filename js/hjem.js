@@ -4,7 +4,7 @@ import { tilstand, lyt, stedFor, slagsFor } from './tilstand.js';
 import { medStatus, boerBrugesSnart, ikonFor } from './holdbarhed.js';
 import { visMaengde } from './data/enheder.js';
 import { iDag, plusDage, mandagFor } from './dato.js';
-import { ugensVarer, lavListe } from './indkoebslogik.js';
+import { ugensVarer, lavListe, efterSpiste } from './indkoebslogik.js';
 import { h, ikon } from './ui.js';
 import { gaaTil } from './rute.js';
 import { aabnVareark } from './vareark.js';
@@ -13,6 +13,7 @@ import { aabnIndstillinger } from './indstillinger.js';
 import { deling } from './synk.js';
 import { retIkon } from './retark.js';
 import { aabnVejledning } from './vejledning.js';
+import { visInstallering } from './installer.js';
 
 const VIS_HOEJST = 4;   // så mange "brug snart"-varer vises på forsiden
 let dele;
@@ -24,7 +25,10 @@ export function opret(beholder) {
     steder: h('section', { class: 'blok' }),
     bund: h('div', { class: 'hjem-bund' }),
   };
+  const installer = h('div', { class: 'install', hidden: true });
+  visInstallering(installer);
   beholder.append(
+    installer,
     h('h2', { class: 'hjem-etiket' }, 'Læg en vare i fryser eller køleskab'),
     h('div', { class: 'genveje' },
       h('button', { type: 'button', class: 'genvej vigtig', onclick: () => scanVare() },
@@ -88,7 +92,7 @@ function tegnIndkoeb() {
   const til = plusDage(mandagFor(iDag()), 6);
   const varer = medStatus(tilstand.varer, slagsFor, iDag(), tilstand.frysetider).map(({ vare }) => vare);
   const uge = ugensVarer({ plan: tilstand.plan, varer, iDag: iDag(), fra: iDag(), til, rettelser: tilstand.rettelser });
-  const liste = lavListe({ uge, poster: tilstand.indkoeb, til });
+  const liste = lavListe({ uge, poster: efterSpiste(tilstand.indkoeb, tilstand.plan, mandagFor(iDag()), iDag()), til });
   const antal = liste.skalKoebes.length + liste.egne.length;
   if (antal === 0) {
     const planlagt = Object.keys(tilstand.plan).some((dato) => dato >= iDag() && dato <= til && !tilstand.plan[dato].lavet);

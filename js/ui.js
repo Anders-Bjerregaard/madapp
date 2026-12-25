@@ -38,6 +38,23 @@ export function ikon(navn, stoerrelse = 26) {
   return skabelon.content.firstChild;
 }
 
+// --- Ét tryk ad gangen ---
+
+// Kører en handling, der gemmer noget, men ikke to gange oven i hinanden: et hurtigt
+// dobbelttryk må ikke give to varer på listen eller trække en ret fra to gange.
+// Det andet tryk med samme nøgle springes over, indtil det første er færdigt.
+const iGang = new Set();
+
+export async function enAdGangen(noegle, handling) {
+  if (iGang.has(noegle)) return undefined;
+  iGang.add(noegle);
+  try {
+    return await handling();
+  } finally {
+    iGang.delete(noegle);
+  }
+}
+
 // --- Bevægelse ---
 
 export function roligBevaegelse() {
@@ -127,7 +144,18 @@ export function aabnArk({ titel, indhold, handling, klasse = '' }) {
   });
   document.body.append(dialog);
   dialog.showModal();
+  roligtFokus(dialog);
   return { dialog, luk, lukket };
+}
+
+// Når et vindue åbner, sætter browseren fokus på den første knap, og Safari tegner en ramme
+// om den, selv om man har brugt fingeren. Lad i stedet vinduet selv få fokus. Et felt,
+// der bagefter beder om fokus, får det stadig, og tabulatortasten virker som før.
+function roligtFokus(dialog) {
+  const aktiv = document.activeElement;
+  if (!aktiv || aktiv === dialog || !dialog.contains(aktiv) || aktiv.tagName !== 'BUTTON') return;
+  dialog.tabIndex = -1;
+  dialog.focus({ preventScroll: true });
 }
 
 // Arket kan trækkes ned i toppen, som i en almindelig app.
@@ -177,6 +205,7 @@ export function bekraeft({ titel, tekst, ja = 'OK', nej = 'Annuller' }) {
     dialog.addEventListener('close', () => { dialog.remove(); resolve(svar); });
     document.body.append(dialog);
     dialog.showModal();
+    roligtFokus(dialog);
   });
 }
 
@@ -194,6 +223,7 @@ export function toast(tekst, { fortryd, varighed = 7000 } = {}) {
   (aabne[aabne.length - 1] ?? document.body).append(el);
   aktivBesked = el;
   setTimeout(() => el.remove(), varighed);
+  return el;
 }
 
 // --- Tæller med minus og plus ---

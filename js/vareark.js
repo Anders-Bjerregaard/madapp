@@ -1,6 +1,9 @@
 // Arket til at tilføje en ny vare eller rette en, der ligger i fryser eller køleskab.
 
-import { tilstand, nytId, gemVare, fjernVare, stedFor, stedTekst, foreslaaetSted, huskStregkode } from './tilstand.js';
+import {
+  tilstand, nytId, gemVare, fjernVare, stedFor, stedTekst, foreslaaetSted, huskStregkode, gemIndkoeb, fjernIndkoeb,
+} from './tilstand.js';
+import { lagtPaaPlads, medRettelser } from './indkoebslogik.js';
 import { FRYSETYPER, STANDARDTYPE } from './data/frysetyper.js';
 import { HOLDBAR_GENVEJE } from './data/koeleskab.js';
 import { ENHEDER, enhedFra, visTal, laesTal, afrund } from './data/enheder.js';
@@ -14,6 +17,17 @@ const SCANHJAELP = {
   ukendt: 'Varen blev ikke fundet. Skriv navnet, så husker appen det til næste gang.',
   offline: 'Der er ikke net lige nu. Skriv navnet, så husker appen det til næste gang.',
 };
+
+// En ny vare, der lige er købt og krydset af på indkøbslisten, er nu lagt på plads: afkrydsningen
+// skal ikke tælle længere. Svarer med en funktion, der sætter afkrydsningerne tilbage (til Fortryd).
+async function erLagtPaaPlads(vare) {
+  const rettet = lagtPaaPlads(tilstand.indkoeb, vare, iDag(), medRettelser(tilstand.rettelser));
+  for (const { post, maengde } of rettet) {
+    if (maengde <= 0) await fjernIndkoeb(post.id);
+    else await gemIndkoeb({ ...post, maengde });
+  }
+  return async () => { for (const { post } of rettet) await gemIndkoeb(post); };
+}
 
 function nyVare(stedId) {
   return {
@@ -223,14 +237,16 @@ export function aabnVareark(vare = null, { stedId, forslag, stregkode, vedScanNa
       visFelter();
       navn.focus();
       await gemVare(faerdig);
-      toast(lagtTekst(faerdig), { fortryd: () => fjernVare(faerdig.id) });
+      const fortrydKoebt = await erLagtPaaPlads(faerdig);
+      toast(lagtTekst(faerdig), { fortryd: async () => { await fjernVare(faerdig.id); await fortrydKoebt(); } });
       return;
     }
 
     await gemVare(faerdig);
+    const fortrydKoebt = ny ? await erLagtPaaPlads(faerdig) : async () => {};
     ark.luk();
     toast(ny ? lagtTekst(faerdig) : `${faerdig.navn} er rettet`,
-      ny ? { fortryd: () => fjernVare(faerdig.id) } : { fortryd: () => gemVare(vare) });
+      ny ? { fortryd: async () => { await fjernVare(faerdig.id); await fortrydKoebt(); } } : { fortryd: () => gemVare(vare) });
     if (efter === 'scan') ark.lukket.then(() => vedScanNaeste(faerdig.stedId));
   }
 

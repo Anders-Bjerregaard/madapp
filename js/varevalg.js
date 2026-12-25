@@ -6,7 +6,7 @@ import { tilstand, nytId, gemIndkoeb, fjernIndkoeb, saetFavorit } from './tilsta
 import { AFDELINGER } from './data/dagligvarer.js';
 import { visteVarer, kendtVare, EGNE } from './varekatalog.js';
 import { sammeNavn } from './navne.js';
-import { h, ikon, aabnArk } from './ui.js';
+import { h, ikon, aabnArk, enAdGangen } from './ui.js';
 
 const stort = (tekst) => tekst.charAt(0).toUpperCase() + tekst.slice(1);
 
@@ -16,14 +16,16 @@ export function paaListen(navn) {
 }
 
 // Sætter varen på listen, eller tager den af, hvis den står der. Svarer true, når den nu står der.
-export async function skiftPaaListen(navn) {
-  const post = paaListen(navn);
-  if (post) {
-    await fjernIndkoeb(post.id);
-    return false;
-  }
-  await gemIndkoeb({ id: nytId(), slags: 'egen', navn, koebt: false, oprettet: Date.now() });
-  return true;
+export function skiftPaaListen(navn) {
+  return enAdGangen(`liste:${navn.toLowerCase()}`, async () => {
+    const post = paaListen(navn);
+    if (post) {
+      await fjernIndkoeb(post.id);
+      return false;
+    }
+    await gemIndkoeb({ id: nytId(), slags: 'egen', navn, koebt: false, oprettet: Date.now() });
+    return true;
+  });
 }
 
 export function erFavorit(navn) {

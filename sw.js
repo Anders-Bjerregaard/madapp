@@ -1,10 +1,14 @@
-// Service worker: gør, at appen kan åbnes uden net.
+// Service worker: gør, at appen kan åbnes uden net, og at den åbner hurtigt.
 //
-// Er der net, hentes den nyeste udgave af appens filer. Er der ikke net, eller
-// svarer nettet ikke inden for et par sekunder, bruges den gemte udgave.
-// Dine data berøres ikke af dette; de ligger i telefonens database.
+// Appens filer hentes én gang, alle sammen, og bruges derefter fra telefonen. Appen venter
+// altså aldrig på nettet for at åbne, og den kan ikke ende med halvt nye og halvt gamle filer.
+// Kommer der en ny udgave, hentes den i baggrunden som et samlet sæt og tages i brug bagefter
+// (se js/app.js). Dine data berøres ikke af dette; de ligger i telefonens database.
 
-const LAGER = 'madapp-filer-v16';
+// Udgaven er et fingeraftryk af appens filer. Det skrives af "node tools/udgave.mjs", og
+// testen i test/sw.test.js siger til, hvis en fil er ændret, uden at udgaven er skrevet på ny.
+const UDGAVE = '6cf6d8fbe86a';
+const LAGER = `madapp-filer-${UDGAVE}`;
 // Fotos af retterne ligger for sig, så de ikke skal hentes igen, hver gang appen opdateres.
 const BILLEDLAGER = 'madapp-billeder-v1';
 
@@ -27,6 +31,7 @@ const FILER = [
   'js/indkoeb.js',
   'js/indkoebslogik.js',
   'js/indstillinger.js',
+  'js/installer.js',
   'js/lager.js',
   'js/madplan.js',
   'js/ombilleder.js',
@@ -240,8 +245,6 @@ const BILLEDER = [
   'billeder/retter/currywurst.jpg',
 ];
 
-const VENT_PAA_NET_MS = 3000;
-
 self.addEventListener('install', (begivenhed) => {
   begivenhed.waitUntil(
     caches.open(LAGER)
@@ -289,17 +292,17 @@ async function hentBillede(anmodning) {
   return svar;
 }
 
+// Appens egne filer: den gemte udgave bruges altid. Kun en fil, der ikke er gemt (det bør
+// ikke ske), hentes på nettet; er der ikke net, vises forsiden i stedet for en fejlside.
 async function hent(anmodning) {
   const lager = await caches.open(LAGER);
   const gemt = await lager.match(anmodning, { ignoreSearch: true });
-
-  const fraNet = fetch(anmodning, { cache: 'no-cache' }).then((svar) => {
-    if (svar.ok) lager.put(anmodning, svar.clone());
-    return svar;
-  });
-  if (!gemt) return fraNet;
-
-  const frist = new Promise((resolve) => setTimeout(resolve, VENT_PAA_NET_MS));
-  const svar = await Promise.race([fraNet, frist]).catch(() => null);
-  return svar ?? gemt;
+  if (gemt) return gemt;
+  try {
+    return await fetch(anmodning);
+  } catch (fejl) {
+    const forside = anmodning.mode === 'navigate' ? await lager.match('./') : null;
+    if (forside) return forside;
+    throw fejl;
+  }
 }
